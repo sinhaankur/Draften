@@ -915,3 +915,53 @@ button[aria-disabled="true"] {
 @media (prefers-reduced-motion: reduce) {
   button:not(:disabled):active { transform: none; }
 }
+
+/* ── Color picker (React Aria, Adobe) — skinned to Draften's native look ──────
+   Headless components from react-aria-components; all visual styling is ours so
+   the picker reads as part of Draften, not the OS colour dialog. */
+.dft-color-trigger {
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 5px;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+  flex: none;
+}
+.dft-color-trigger[data-focus-visible] { outline: 2px solid var(--accent, #3d6b5f); outline-offset: 1px; }
+.dft-color-swatch { display: block; border-radius: 4px; }
+
+.dft-color-popover {
+  background: var(--surf, #fff);
+  border: 1px solid var(--line, #e7e6e2);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  padding: 10px;
+}
+.dft-color-popover[data-entering] { animation: dft-pop-in 120ms ease; }
+@keyframes dft-pop-in { from { opacity: 0; transform: translateY(-4px); } }
+
+.dft-color-dialog { outline: none; display: flex; flex-direction: column; gap: 8px; width: 196px; }
+.dft-color-area { width: 196px; height: 140px; border-radius: 8px; }
+.dft-color-hue-track { height: 12px; border-radius: 6px; }
+.dft-color-hue { width: 196px; }
+.dft-color-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.dft-color-thumb[data-focus-visible] { box-shadow: 0 0 0 2px var(--accent, #3d6b5f); }
+
+.dft-color-field { display: flex; align-items: center; gap: 6px; }
+.dft-color-field-label { font-size: 11px; color: var(--text-3, #8e8d88); flex: none; }
+.dft-color-input {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--line, #e7e6e2);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 12.5px;
+  font-family: var(--font-mono, monospace);
+  background: var(--canvas, #efeeeb);
+  color: var(--t1, #1d1d1b);
+  outline: none;
+}
+.dft-color-input[data-focused] { border-color: var(--accent, #3d6b5f); }

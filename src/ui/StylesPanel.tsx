@@ -3,6 +3,7 @@ import { Plus, Trash2, Pencil, Check, RotateCcw } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useDesignSystem, type ColorStyle, type TextStyle } from "../state/design-system";
+import { ColorPickerField } from "./ColorPickerField";
 
 /**
  * StylesPanel — the editable design system (Color styles + Text styles).
@@ -106,8 +107,7 @@ function ColorRow({ c, editing, onApply, onEdit, onChange, onDelete }: {
     return (
       <div style={editBox}>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="color" value={/^#[0-9a-f]{6}$/i.test(c.value) ? c.value : "#3d6b5f"} onChange={(e) => onChange({ value: e.target.value })}
-            style={{ width: 22, height: 22, border: "1px solid rgba(0,0,0,.12)", borderRadius: 5, padding: 0, background: "none", cursor: "pointer", flex: "none" }} />
+          <ColorPickerField value={c.value} label={c.name} onChange={(hex) => onChange({ value: hex })} />
           <input value={c.value.replace(/^#/, "").toUpperCase()} onChange={(e) => onChange({ value: "#" + e.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6) })}
             style={{ ...inp, width: 86, fontFamily: "var(--font-mono, monospace)" }} />
           <button onClick={onEdit} title="Done" style={iconBtn}><Check size={14} /></button>
