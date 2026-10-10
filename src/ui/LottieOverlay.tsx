@@ -75,10 +75,15 @@ export function LottieOverlay({ api }: { api: ExcalidrawImperativeAPI | null }) 
 function LottiePlayer({ meta, left, top, width, height }: { meta: LottieMeta; left: number; top: number; width: number; height: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const animRef = useRef<AnimationItem | null>(null);
+  const metaRef = useRef(meta);
+  metaRef.current = meta; // always the latest, for the async build closure
 
   // Build the player once per animation data; rebuild only if the data changes.
   // lottie-web is lazy-loaded (~250KB) so it only ships when an animation is
   // actually placed — the same deferred-import pattern as io/files.ts.
+  // Build the player when the animation DATA changes (expensive). Start in the
+  // meta's initial play state; subsequent play/pause/loop changes are handled by
+  // the cheap effect below so pausing holds the current frame (no restart).
   useEffect(() => {
     let cancelled = false;
     void import("lottie-web").then(({ default: lottie }) => {
@@ -86,18 +91,30 @@ function LottiePlayer({ meta, left, top, width, height }: { meta: LottieMeta; le
       const anim = lottie.loadAnimation({
         container: ref.current,
         renderer: "svg",
-        loop: meta.loop,
-        autoplay: meta.autoplay,
+        loop: metaRef.current.loop,
+        autoplay: metaRef.current.autoplay,
         animationData: structuredCloneSafe(meta.data),
       });
       animRef.current = anim;
+      // apply the latest play state in case it changed during the async import
+      anim.loop = metaRef.current.loop;
+      if (metaRef.current.autoplay) anim.play(); else anim.pause();
     });
     return () => {
       cancelled = true;
       animRef.current?.destroy();
       animRef.current = null;
     };
-  }, [meta.data, meta.loop, meta.autoplay]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- play state handled below
+  }, [meta.data]);
+
+  // React to play/pause + loop toggles without rebuilding (pause holds the frame).
+  useEffect(() => {
+    const anim = animRef.current;
+    if (!anim) return;
+    anim.loop = meta.loop;
+    if (meta.autoplay) anim.play(); else anim.pause();
+  }, [meta.autoplay, meta.loop]);
 
   return (
     <div

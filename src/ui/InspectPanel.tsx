@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Dot, Plus, Trash2, Pipette } from "lucide-react";
+import { Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Dot, Plus, Trash2, Pipette, Film, Play, Pause, Repeat } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { type LayerEffects, type DropShadow, type BlendMode, DEFAULT_SHADOW, effectStyle } from "../canvas/effects";
 import { ColorPickerField } from "./ColorPickerField";
 import { InspectorSelect } from "./InspectorSelect";
 import { alphaFromHex, alphaHex, withAlpha } from "./color-alpha";
+import type { LottieMeta } from "../canvas/lottie";
 
 /**
  * InspectPanel — the real properties inspector.
@@ -35,7 +36,7 @@ type El = {
   roundness?: { type: number } | null;
   text?: string;
   fontSize?: number;
-  customData?: { effects?: LayerEffects } | null;
+  customData?: { effects?: LayerEffects; lottie?: LottieMeta; name?: string } | null;
 };
 
 const BLEND_MODES: BlendMode[] = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "soft-light", "hard-light", "difference", "exclusion", "color", "luminosity"];
@@ -93,6 +94,13 @@ export function InspectPanel({ api }: Props) {
   const hasFill = el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond";
   const isText = el.type === "text";
 
+  // A placed After Effects (Lottie) animation lives in customData.lottie.
+  const lottie = el.customData?.lottie;
+  const patchLottie = (next: Partial<LottieMeta>) => {
+    if (!lottie) return;
+    patch({ customData: { ...(el.customData ?? {}), lottie: { ...lottie, ...next } } } as Partial<El>);
+  };
+
   // Effects live in customData.effects (survive convert/export; emitted as CSS).
   const fx: LayerEffects = el.customData?.effects ?? {};
   const patchEffects = (next: LayerEffects) => {
@@ -115,6 +123,23 @@ export function InspectPanel({ api }: Props) {
           {el.id.slice(0, 6)}
         </span>
       </div>
+
+      {/* Animation (Lottie / After Effects) — only for a placed animation node */}
+      {lottie && (
+        <Section title="Animation">
+          <div style={{ fontSize: 12, color: "var(--sk-text-2,#5d5c58)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+            <Film size={13} style={{ color: "var(--accent,#3d6b5f)", flex: "none" }} />
+            <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{lottie.name}</span>
+            <span style={{ fontFamily: "var(--font-mono,monospace)", fontSize: 10.5, color: "var(--sk-text-3,#8e8d88)" }}>Lottie</span>
+          </div>
+          <Toggle label={lottie.autoplay ? "Playing" : "Paused"} on={lottie.autoplay}
+            iconOn={<Pause size={13} />} iconOff={<Play size={13} />}
+            onChange={(v) => patchLottie({ autoplay: v })} />
+          <div style={{ height: 6 }} />
+          <Toggle label="Loop" on={lottie.loop} iconOn={<Repeat size={13} />} iconOff={<Repeat size={13} />}
+            onChange={(v) => patchLottie({ loop: v })} />
+        </Section>
+      )}
 
       {/* Position (Figma): X · Y · rotation */}
       <Section title="Position">
@@ -261,6 +286,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: "0.055em", textTransform: "uppercase", color: "var(--sk-text-3, #8e8d88)", marginBottom: 8 }}>{title}</div>
       {children}
     </div>
+  );
+}
+
+/* A Sketch-style switch row (used by the Animation section: play/pause, loop). */
+function Toggle({ label, on, iconOn, iconOff, onChange }: {
+  label: string; on: boolean; iconOn: React.ReactNode; iconOff: React.ReactNode; onChange: (v: boolean) => void;
+}) {
+  return (
+    <button onClick={() => onChange(!on)} role="switch" aria-checked={on} aria-label={label}
+      style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", border: `1px solid ${on ? "var(--accent,#3d6b5f)" : "var(--line,#e7e6e2)"}`, borderRadius: 7, padding: "6px 9px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", background: on ? "var(--accent-soft,#e2ebe7)" : "transparent", color: on ? "var(--accent,#3d6b5f)" : "var(--t1,#1d1d1b)" }}>
+      <span style={{ display: "grid", placeItems: "center", flex: "none" }}>{on ? iconOn : iconOff}</span>
+      <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
+      <span style={{ flex: "none", width: 30, height: 18, borderRadius: 999, background: on ? "var(--accent,#3d6b5f)" : "var(--line,#e7e6e2)", position: "relative", transition: "background .15s" }}>
+        <span style={{ position: "absolute", top: 2, left: on ? 14 : 2, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
+      </span>
+    </button>
   );
 }
 
