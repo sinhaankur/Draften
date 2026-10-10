@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { contrast } from "@adobe/leonardo-contrast-colors";
 
 import { byAtomicLevel } from "../model/design-system";
 import { generateSystem, generateTokens } from "./design-gen";
+
+const rgb = (hex: string): [number, number, number] => {
+  const h = hex.replace(/^#/, "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+};
 
 describe("deterministic design-system generator (model-free core)", () => {
   it("produces a coherent token set from a brand brief", () => {
@@ -31,6 +37,19 @@ describe("deterministic design-system generator (model-free core)", () => {
   it("style vibe changes radii (brutalist → sharp, playful → round)", () => {
     expect(generateTokens({ brand: "X", style: "brutalist" }).radii.md).toBe(0);
     expect(generateTokens({ brand: "X", style: "playful" }).radii.md).toBeGreaterThan(8);
+  });
+
+  it("semantic text tokens are WCAG-legible against the surface (Leonardo)", () => {
+    // Generation guarantees contrast by target, not guessed lightness. Check a
+    // spread of brands so it holds across hues, not just one lucky palette.
+    for (const brand of ["Northwind", "Acme", "Zenith", "Lumen", "Harbor"]) {
+      const { colors } = generateTokens({ brand });
+      const bg = rgb(colors["surface.base"]);
+      const body = Math.abs(contrast(rgb(colors["text.primary"]), bg));
+      const muted = Math.abs(contrast(rgb(colors["text.muted"]), bg));
+      expect(body).toBeGreaterThanOrEqual(4.5); // AA for body text
+      expect(muted).toBeGreaterThanOrEqual(3); // AA for large/secondary text
+    }
   });
 
   it("generates a full atomic ladder with real code + props", () => {
