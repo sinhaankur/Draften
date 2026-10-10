@@ -25,6 +25,8 @@ import {
   parseColor,
 } from "react-aria-components";
 
+import { ContrastBadge } from "./ContrastBadge";
+
 type Props = {
   /** current colour as #rrggbb (or any CSS colour React Aria can parse) */
   value: string;
@@ -34,6 +36,8 @@ type Props = {
   label?: string;
   /** size of the swatch trigger in px */
   size?: number;
+  /** optional surface to grade contrast against in the live badge */
+  contrastAgainst?: string;
 };
 
 const FALLBACK = "#3d6b5f";
@@ -47,7 +51,7 @@ function safeParse(v: string) {
   }
 }
 
-export function ColorPickerField({ value, onChange, label = "Colour", size = 22 }: Props) {
+export function ColorPickerField({ value, onChange, label = "Colour", size = 22, contrastAgainst }: Props) {
   const [color, setColor] = useState(() => safeParse(value));
   const lastEmitted = useRef<string>(color.toString("hex").toLowerCase());
 
@@ -93,6 +97,13 @@ export function ColorPickerField({ value, onChange, label = "Colour", size = 22 
               <Label className="dft-color-field-label">Hex</Label>
               <Input className="dft-color-input" />
             </ColorField>
+            {/* Live WCAG readout — updates as you drag (Leonardo). */}
+            <div className="dft-color-contrast">
+              <ContrastBadge color={color.toString("hex")} against={contrastAgainst} />
+              <span className="dft-color-contrast-hint">
+                {contrastAgainst ? "vs surface" : "best of light / dark"}
+              </span>
+            </div>
           </Dialog>
         </Popover>
       </DialogTrigger>

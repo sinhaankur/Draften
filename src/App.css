@@ -965,6 +965,8 @@ button[aria-disabled="true"] {
   outline: none;
 }
 .dft-color-input[data-focused] { border-color: var(--accent, #3d6b5f); }
+.dft-color-contrast { display: flex; align-items: center; gap: 6px; }
+.dft-color-contrast-hint { font-size: 10px; color: var(--text-3, #8e8d88); }
 
 /* ── Inspector Select (React Aria, Adobe) — skinned to the inspector field ─── */
 .dft-select { width: 100%; }

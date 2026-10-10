@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useDesignSystem, type ColorStyle, type TextStyle } from "../state/design-system";
 import { ColorPickerField } from "./ColorPickerField";
+import { ContrastBadge } from "./ContrastBadge";
 
 /**
  * StylesPanel — the editable design system (Color styles + Text styles).
@@ -123,6 +124,7 @@ function ColorRow({ c, editing, onApply, onEdit, onChange, onDelete }: {
       <button onClick={onApply} title={`Apply ${c.value} to selection`} style={applyBtn}>
         <span style={{ width: 16, height: 16, borderRadius: 4, background: c.value, border: "1px solid rgba(0,0,0,.1)", flex: "none" }} />
         <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+        <ContrastBadge color={c.value} compact />
         <span style={mono}>{c.value}</span>
       </button>
       <button className="ds-edit on-hover" onClick={onEdit} title="Edit" style={iconBtn}><Pencil size={12} /></button>
