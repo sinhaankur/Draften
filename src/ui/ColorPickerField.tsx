@@ -5,10 +5,12 @@
  * Why React Aria and not a raw <input type="color">: the browser picker is
  * unstyleable, inconsistent across OSes, has no alpha/hex entry, and no keyboard
  * story. React Aria gives us a headless, fully a11y colour area + hue slider +
- * hex field that we skin with our own tokens — so it reads as part of Draften,
- * not the OS. Reused by the Styles panel and the inspector's fill/stroke fields.
+ * alpha slider + hex field that we skin with our own tokens — so it reads as part
+ * of Draften, not the OS. Plus a native-EyeDropper button to sample any on-screen
+ * pixel. Reused by the Styles panel and the inspector's fill/stroke fields.
  */
 import { useEffect, useRef, useState } from "react";
+import { Pipette } from "lucide-react";
 import {
   ColorArea,
   ColorField,
@@ -28,9 +30,9 @@ import {
 import { ContrastBadge } from "./ContrastBadge";
 
 type Props = {
-  /** current colour as #rrggbb (or any CSS colour React Aria can parse) */
+  /** current colour as #rrggbb(aa) (or any CSS colour React Aria can parse) */
   value: string;
-  /** called with a #rrggbb string whenever the colour changes */
+  /** called with a #rrggbb (or #rrggbbaa when alpha < 1) string on change */
   onChange: (hex: string) => void;
   /** accessible label for the trigger (defaults to "Colour") */
   label?: string;
@@ -38,6 +40,8 @@ type Props = {
   size?: number;
   /** optional surface to grade contrast against in the live badge */
   contrastAgainst?: string;
+  /** show the alpha/opacity slider (default true) */
+  alpha?: boolean;
 };
 
 const FALLBACK = "#3d6b5f";
@@ -51,25 +55,41 @@ function safeParse(v: string) {
   }
 }
 
-export function ColorPickerField({ value, onChange, label = "Colour", size = 22, contrastAgainst }: Props) {
+/** Serialise a colour to #rrggbb, or #rrggbbaa when it has alpha < 1. */
+function toHexString(c: ReturnType<typeof parseColor>): string {
+  const a = c.getChannelValue("alpha");
+  return (a < 1 ? c.toString("hexa") : c.toString("hex")).toLowerCase();
+}
+
+export function ColorPickerField({ value, onChange, label = "Colour", size = 22, contrastAgainst, alpha = true }: Props) {
   const [color, setColor] = useState(() => safeParse(value));
-  const lastEmitted = useRef<string>(color.toString("hex").toLowerCase());
+  const lastEmitted = useRef<string>(toHexString(color));
 
   // Resync to the external value when it changes from *outside* (e.g. the
   // inspector selection changes), but ignore the echo of our own onChange.
   useEffect(() => {
-    const next = safeParse(value).toString("hex").toLowerCase();
+    const parsed = safeParse(value);
+    const next = toHexString(parsed);
     if (next !== lastEmitted.current) {
-      setColor(safeParse(value));
+      setColor(parsed);
       lastEmitted.current = next;
     }
   }, [value]);
 
   const emit = (c: ReturnType<typeof parseColor>) => {
-    const hex = c.toString("hex").toLowerCase();
+    const hex = toHexString(c);
     lastEmitted.current = hex;
     setColor(c);
     onChange(hex);
+  };
+
+  const canPick = typeof window !== "undefined" && "EyeDropper" in window;
+  const pick = async () => {
+    try {
+      const Ctor = (window as unknown as { EyeDropper: new () => { open: () => Promise<{ sRGBHex: string }> } }).EyeDropper;
+      const res = await new Ctor().open();
+      if (res?.sRGBHex) emit(safeParse(res.sRGBHex));
+    } catch { /* user cancelled */ }
   };
 
   return (
@@ -93,10 +113,25 @@ export function ColorPickerField({ value, onChange, label = "Colour", size = 22,
                 <ColorThumb className="dft-color-thumb" />
               </SliderTrack>
             </ColorSlider>
-            <ColorField className="dft-color-field" aria-label={`${label} hex value`}>
-              <Label className="dft-color-field-label">Hex</Label>
-              <Input className="dft-color-input" />
-            </ColorField>
+            {alpha && (
+              <ColorSlider className="dft-color-hue" colorSpace="hsb" channel="alpha">
+                <SliderTrack className="dft-color-alpha-track">
+                  <ColorThumb className="dft-color-thumb" />
+                </SliderTrack>
+              </ColorSlider>
+            )}
+            <div className="dft-color-field-row">
+              <ColorField className="dft-color-field" aria-label={`${label} hex value`}>
+                <Label className="dft-color-field-label">Hex</Label>
+                <Input className="dft-color-input" />
+              </ColorField>
+              {canPick && (
+                <button type="button" onClick={pick} className="dft-color-pick"
+                  aria-label="Sample a colour from anywhere on screen" title="Eyedropper — sample any pixel on screen">
+                  <Pipette size={14} />
+                </button>
+              )}
+            </div>
             {/* Live WCAG readout — updates as you drag (Leonardo). */}
             <div className="dft-color-contrast">
               <ContrastBadge color={color.toString("hex")} against={contrastAgainst} />

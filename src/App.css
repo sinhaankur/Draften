@@ -951,8 +951,33 @@ button[aria-disabled="true"] {
 }
 .dft-color-thumb[data-focus-visible] { box-shadow: 0 0 0 2px var(--accent, #3d6b5f); }
 
-.dft-color-field { display: flex; align-items: center; gap: 6px; }
+/* Alpha track: a checkerboard under the hue→transparent gradient so the
+   transparency actually reads. React Aria paints the gradient on the track; we
+   add the checker behind it. */
+.dft-color-alpha-track {
+  height: 12px;
+  border-radius: 6px;
+  background-image:
+    linear-gradient(45deg, rgba(0,0,0,.12) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.12) 75%),
+    linear-gradient(45deg, rgba(0,0,0,.12) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.12) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+
+.dft-color-field-row { display: flex; align-items: center; gap: 6px; }
+.dft-color-field { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 .dft-color-field-label { font-size: 11px; color: var(--text-3, #8e8d88); flex: none; }
+.dft-color-pick {
+  flex: none; width: 26px; height: 26px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line, #e7e6e2);
+  border-radius: 6px;
+  background: var(--canvas, #efeeeb);
+  color: var(--text-3, #8e8d88);
+  cursor: pointer;
+}
+.dft-color-pick:hover { color: var(--accent, #3d6b5f); border-color: var(--accent, #3d6b5f); }
+.dft-color-pick[data-focus-visible] { outline: 2px solid var(--accent, #3d6b5f); outline-offset: 1px; }
 .dft-color-input {
   flex: 1; min-width: 0;
   border: 1px solid var(--line, #e7e6e2);
