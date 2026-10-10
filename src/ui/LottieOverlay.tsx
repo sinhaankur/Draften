@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import lottie, { type AnimationItem } from "lottie-web";
+import type { AnimationItem } from "lottie-web";
 
 import type { LottieMeta } from "../canvas/lottie";
 
@@ -77,17 +77,26 @@ function LottiePlayer({ meta, left, top, width, height }: { meta: LottieMeta; le
   const animRef = useRef<AnimationItem | null>(null);
 
   // Build the player once per animation data; rebuild only if the data changes.
+  // lottie-web is lazy-loaded (~250KB) so it only ships when an animation is
+  // actually placed — the same deferred-import pattern as io/files.ts.
   useEffect(() => {
-    if (!ref.current) return;
-    const anim = lottie.loadAnimation({
-      container: ref.current,
-      renderer: "svg",
-      loop: meta.loop,
-      autoplay: meta.autoplay,
-      animationData: structuredCloneSafe(meta.data),
+    let cancelled = false;
+    void import("lottie-web").then(({ default: lottie }) => {
+      if (cancelled || !ref.current) return;
+      const anim = lottie.loadAnimation({
+        container: ref.current,
+        renderer: "svg",
+        loop: meta.loop,
+        autoplay: meta.autoplay,
+        animationData: structuredCloneSafe(meta.data),
+      });
+      animRef.current = anim;
     });
-    animRef.current = anim;
-    return () => { anim.destroy(); animRef.current = null; };
+    return () => {
+      cancelled = true;
+      animRef.current?.destroy();
+      animRef.current = null;
+    };
   }, [meta.data, meta.loop, meta.autoplay]);
 
   return (
