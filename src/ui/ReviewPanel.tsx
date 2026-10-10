@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { MapPin, Plus, Trash2, Contrast } from "lucide-react";
+import { MapPin, Plus, Trash2, Contrast, Wand2 } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useChangelog } from "../state/changelog";
 import { useAnnotations } from "../state/annotations-store";
 import { useA11y } from "../state/a11y";
 import { auditContrast, type AuditEl, type ContrastFlag } from "../canvas/contrast-audit";
-import { selectAndReveal } from "../canvas/layer-actions";
+import { selectAndReveal, fixContrast } from "../canvas/layer-actions";
 
 /**
  * ReviewPanel — a real, working review flow.
@@ -207,17 +207,30 @@ function A11yAudit({ api }: { api?: ExcalidrawImperativeAPI | null }) {
           Text layers are legible against their backgrounds (WCAG AA). New low-contrast text is flagged here and on the canvas.
         </p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
-          {[...flags].sort((a, b) => a.ratio - b.ratio).map((f) => (
-            <button key={f.id} onClick={() => api && selectAndReveal(api, f.id)} title={`${f.ratio.toFixed(2)}:1 — needs ${f.need}:1. Click to select on canvas.`}
-              style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "1px solid var(--line,#e7e6e2)", borderRadius: 7, padding: "6px 8px", background: "transparent", cursor: "pointer" }}>
-              <span style={{ flex: "none", width: 12, height: 12, borderRadius: 3, background: f.bg, border: "1px solid rgba(0,0,0,.12)" }} />
-              <span style={{ flex: "none", width: 12, height: 12, borderRadius: 3, background: f.fg, border: "1px solid rgba(0,0,0,.12)", marginLeft: -4 }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--t1,#1d1d1b)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.label}</span>
-              <span style={{ flex: "none", fontSize: 10.5, fontWeight: 600, fontFamily: "var(--font-mono,monospace)", color: "#b23b3b" }}>{f.ratio.toFixed(1)}:1</span>
-            </button>
-          ))}
-        </div>
+        <>
+          <button onClick={() => api && [...flags].forEach((f) => fixContrast(api, f))} disabled={!api}
+            title="Recolour every flagged text to the nearest accessible colour (Adobe Leonardo)"
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", marginTop: 8, border: 0, borderRadius: 8, padding: "7px", fontSize: 12.5, fontWeight: 600, cursor: api ? "pointer" : "not-allowed", background: "var(--accent,#3d6b5f)", color: "#fff" }}>
+            <Wand2 size={14} /> Fix all ({flags.length})
+          </button>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
+            {[...flags].sort((a, b) => a.ratio - b.ratio).map((f) => (
+              <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 6, border: "1px solid var(--line,#e7e6e2)", borderRadius: 7, padding: "4px 6px" }}>
+                <button onClick={() => api && selectAndReveal(api, f.id)} title={`${f.ratio.toFixed(2)}:1 — needs ${f.need}:1. Click to select on canvas.`}
+                  style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0, textAlign: "left", border: 0, background: "transparent", cursor: "pointer", padding: "2px 2px" }}>
+                  <span style={{ flex: "none", width: 12, height: 12, borderRadius: 3, background: f.bg, border: "1px solid rgba(0,0,0,.12)" }} />
+                  <span style={{ flex: "none", width: 12, height: 12, borderRadius: 3, background: f.fg, border: "1px solid rgba(0,0,0,.12)", marginLeft: -4 }} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--t1,#1d1d1b)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.label}</span>
+                  <span style={{ flex: "none", fontSize: 10.5, fontWeight: 600, fontFamily: "var(--font-mono,monospace)", color: "#b23b3b" }}>{f.ratio.toFixed(1)}:1</span>
+                </button>
+                <button onClick={() => api && fixContrast(api, f)} title="Recolour this text to the nearest accessible colour (Leonardo)"
+                  style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid var(--accent,#3d6b5f)", borderRadius: 6, padding: "3px 7px", fontSize: 11, fontWeight: 600, cursor: "pointer", background: "transparent", color: "var(--accent,#3d6b5f)" }}>
+                  <Wand2 size={11} /> Fix
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

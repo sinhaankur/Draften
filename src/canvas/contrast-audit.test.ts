@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { auditContrast, backgroundBehind, type AuditEl } from "./contrast-audit";
+import { auditContrast, backgroundBehind, suggestAccessibleColor, type AuditEl } from "./contrast-audit";
+import { contrastRatio } from "../ui/contrast";
 
 const rect = (id: string, x: number, y: number, w: number, h: number, bg: string): AuditEl =>
   ({ id, type: "rectangle", x, y, width: w, height: h, backgroundColor: bg });
@@ -67,5 +68,39 @@ describe("contrast audit (Leonardo-backed)", () => {
   it("ignores deleted elements", () => {
     const els = [rect("c", 0, 0, 200, 100, "#fff"), { ...text("t", 10, 40, "#ccc"), isDeleted: true }];
     expect(auditContrast(els)).toHaveLength(0);
+  });
+});
+
+describe("suggestAccessibleColor (Leonardo auto-fix)", () => {
+  it("darkens light text on white until it clears AA", () => {
+    const fixed = suggestAccessibleColor("#cccccc", "#ffffff", 4.5);
+    expect(fixed).not.toBe("#cccccc");
+    expect(contrastRatio(fixed, "#ffffff")).toBeGreaterThanOrEqual(4.5 - 0.1);
+  });
+
+  it("lightens dark text on a dark background", () => {
+    const fixed = suggestAccessibleColor("#333333", "#111111", 4.5);
+    expect(contrastRatio(fixed, "#111111")).toBeGreaterThanOrEqual(4.5 - 0.1);
+  });
+
+  it("leaves an already-accessible colour unchanged", () => {
+    expect(suggestAccessibleColor("#1d1d1b", "#ffffff", 4.5)).toBe("#1d1d1b");
+  });
+
+  it("roughly preserves hue — a blue stays blue-ish", () => {
+    const fixed = suggestAccessibleColor("#6aa0ff", "#ffffff", 4.5); // light blue, fails on white
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(fixed.slice(i, i + 2), 16));
+    expect(b).toBeGreaterThan(r); // still blue-dominant
+    expect(b).toBeGreaterThan(g);
+    expect(contrastRatio(fixed, "#ffffff")).toBeGreaterThanOrEqual(4.5 - 0.1);
+  });
+
+  it("honours the large-text target (3:1)", () => {
+    const fixed = suggestAccessibleColor("#aaaaaa", "#ffffff", 3);
+    expect(contrastRatio(fixed, "#ffffff")).toBeGreaterThanOrEqual(3 - 0.1);
+  });
+
+  it("returns the original for unparseable input", () => {
+    expect(suggestAccessibleColor("nope", "#ffffff")).toBe("nope");
   });
 });

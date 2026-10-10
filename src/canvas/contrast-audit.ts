@@ -6,6 +6,8 @@
  * both the canvas overlay (badges) and the Review panel (count + jump list), and
  * be unit-tested. Contrast is computed with Adobe Leonardo (see ui/contrast.ts).
  */
+import { BackgroundColor, Color, Theme } from "@adobe/leonardo-contrast-colors";
+
 import { contrastRatio } from "../ui/contrast";
 
 /** The slice of an element the audit reads. */
@@ -69,6 +71,59 @@ function flagLabel(t: AuditEl & { text?: string }): string {
   const text = (t as { text?: string }).text?.trim();
   if (text) return text.length > 24 ? text.slice(0, 24) + "…" : text;
   return "Text";
+}
+
+/**
+ * Suggest an accessible replacement for `foreground` that clears `target`
+ * contrast against `background`, staying as close to the original hue as
+ * possible — Adobe Leonardo finds the nearest colour on the ratio contour, so a
+ * blue stays blue, just darker/lighter. Returns a #rrggbb string, or the
+ * original if it already passes or Leonardo can't improve it.
+ *
+ * `target` defaults to AA for body text (4.5:1). Pass 3 for large text.
+ */
+export function suggestAccessibleColor(foreground: string, background: string, target = 4.5): string {
+  const fg = normaliseHex(foreground);
+  const bg = normaliseHex(background);
+  if (!fg || !bg) return foreground;
+  if (contrastRatio(fg, bg) >= target) return fg; // already fine
+
+  try {
+    const color = new Color({ name: "fix", colorKeys: [fg as `#${string}`], ratios: [target], colorSpace: "CAM02" });
+    const bgc = new BackgroundColor({ name: "bg", colorKeys: [bg as `#${string}`], ratios: [2] });
+    const theme = new Theme({ colors: [color], backgroundColor: bgc, lightness: 100 });
+    const set = theme.contrastColors[1] as { values: Array<{ value: string }> } | undefined;
+    const out = set?.values?.[0]?.value;
+    if (out && /^#[0-9a-f]{6}$/i.test(out) && contrastRatio(out, bg) >= target - 0.05) {
+      return out.toLowerCase();
+    }
+  } catch { /* fall through to the deterministic fallback */ }
+
+  // Fallback: march lightness toward whichever pole (black/white) the background
+  // isn't, until the ratio clears. Guarantees a result even if Leonardo bails.
+  return marchToContrast(fg, bg, target);
+}
+
+/** Normalise #rgb / #rrggbb(aa) → #rrggbb, or "" if unparseable. */
+function normaliseHex(c: string): string {
+  let h = c.replace(/^#/, "");
+  if (h.length === 3) h = h.split("").map((x) => x + x).join("");
+  if (h.length === 8) h = h.slice(0, 6);
+  return /^[0-9a-f]{6}$/i.test(h) ? "#" + h.toLowerCase() : "";
+}
+
+/** Deterministic fallback: blend fg toward black or white until it clears target. */
+function marchToContrast(fg: string, bg: string, target: number): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(fg.slice(i, i + 2), 16));
+  // background luminance decides direction: dark bg → lighten text, light bg → darken
+  const bgLum = (parseInt(bg.slice(1, 3), 16) + parseInt(bg.slice(3, 5), 16) + parseInt(bg.slice(5, 7), 16)) / 3;
+  const toward = bgLum > 128 ? 0 : 255;
+  for (let t = 0.05; t <= 1.0001; t += 0.05) {
+    const mix = (c: number) => Math.round(c + (toward - c) * t);
+    const hex = "#" + [mix(r), mix(g), mix(b)].map((c) => c.toString(16).padStart(2, "0")).join("");
+    if (contrastRatio(hex, bg) >= target) return hex;
+  }
+  return toward === 0 ? "#000000" : "#ffffff";
 }
 
 /**

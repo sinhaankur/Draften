@@ -6,6 +6,8 @@
  */
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { suggestAccessibleColor, type ContrastFlag } from "./contrast-audit";
+
 type Writable = Parameters<ExcalidrawImperativeAPI["updateScene"]>[0]["elements"];
 
 function commit(api: ExcalidrawImperativeAPI, els: unknown[]) {
@@ -33,6 +35,19 @@ export function selectAndReveal(api: ExcalidrawImperativeAPI, id: string) {
   if (!el) return;
   api.updateScene({ appState: { ...api.getAppState(), selectedElementIds: { [id]: true } } });
   try { api.scrollToContent([el], { fitToContent: false, animate: true }); } catch { /* older api */ }
+}
+
+/**
+ * Auto-fix a contrast flag: recolour the flagged text to the nearest accessible
+ * colour (Adobe Leonardo, hue preserved) so it clears WCAG AA against its
+ * background. Returns the new colour applied, or null if nothing changed.
+ */
+export function fixContrast(api: ExcalidrawImperativeAPI, flag: ContrastFlag): string | null {
+  const next = suggestAccessibleColor(flag.fg, flag.bg, flag.need);
+  if (!next || next.toLowerCase() === flag.fg.toLowerCase()) return null;
+  const els = api.getSceneElements().map((e) => (e.id === flag.id ? { ...e, strokeColor: next } : e));
+  commit(api, els);
+  return next;
 }
 
 /** Lock / unlock — a locked layer can't be selected or moved on the canvas. */
