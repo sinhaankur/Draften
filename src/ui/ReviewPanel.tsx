@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { MapPin, Plus, Trash2 } from "lucide-react";
+import { MapPin, Plus, Trash2, Contrast } from "lucide-react";
 
 import { useChangelog } from "../state/changelog";
 import { useAnnotations } from "../state/annotations-store";
+import { useA11y } from "../state/a11y";
 
 /**
  * ReviewPanel — a real, working review flow.
@@ -56,6 +57,8 @@ export function ReviewPanel({ boardName }: { boardName: string }) {
   return (
     <div className="pane-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <AnnotationsList />
+
+      <A11yAudit />
 
       <div>
         <div style={{ fontSize: 13, fontWeight: 600 }}>{boardName}</div>
@@ -161,6 +164,33 @@ function AnnotationsList() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* Accessibility audit toggle — turns the live canvas contrast overlay on/off.
+   When on, text layers that fail WCAG AA against their background get a red
+   ratio badge on the canvas (powered by Adobe Leonardo). Opt-in, like Figma's
+   accessibility plugins. */
+function A11yAudit() {
+  const on = useA11y((s) => s.contrastAudit);
+  const toggle = useA11y((s) => s.toggleContrastAudit);
+  return (
+    <div style={{ border: "1px solid var(--line, #e7e6e2)", borderRadius: 10, padding: 10, background: "var(--surf,#fff)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
+        <Contrast size={14} style={{ color: "var(--accent,#3d6b5f)" }} />
+        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Accessibility</span>
+      </div>
+      <button onClick={toggle} role="switch" aria-checked={on}
+        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", border: `1px solid ${on ? "var(--accent,#3d6b5f)" : "var(--line,#e7e6e2)"}`, borderRadius: 8, padding: "7px 9px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", background: on ? "var(--accent-soft,#e2ebe7)" : "transparent", color: on ? "var(--accent,#3d6b5f)" : "var(--t1,#1d1d1b)" }}>
+        <span style={{ flex: "none", width: 30, height: 18, borderRadius: 999, background: on ? "var(--accent,#3d6b5f)" : "var(--line,#e7e6e2)", position: "relative", transition: "background .15s" }}>
+          <span style={{ position: "absolute", top: 2, left: on ? 14 : 2, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
+        </span>
+        <span style={{ flex: 1, textAlign: "left" }}>Contrast audit {on ? "on" : "off"}</span>
+      </button>
+      <p style={{ fontSize: 11.5, color: "var(--text-3,#8e8d88)", margin: "8px 0 0", lineHeight: 1.5 }}>
+        Flags text layers that fail WCAG AA against their background, right on the canvas.
+      </p>
     </div>
   );
 }

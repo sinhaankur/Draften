@@ -38,6 +38,8 @@ import { SettingsPanel, type SettingsValues } from "./ui/SettingsPanel";
 import { MeasureOverlay } from "./ui/MeasureOverlay";
 import { ComponentsPanel } from "./ui/ComponentsPanel";
 import { AnnotationLayer } from "./ui/AnnotationLayer";
+import { ContrastOverlay } from "./ui/ContrastOverlay";
+import { useA11y } from "./state/a11y";
 import { useAnnotations } from "./state/annotations-store";
 import { StylesPanel } from "./ui/StylesPanel";
 import { AlignBar } from "./ui/AlignBar";
@@ -60,6 +62,7 @@ export function App() {
   const addBoard = useEditor((s) => s.addBoard);
   const renameBoard = useEditor((s) => s.renameBoard);
   const deleteBoard = useEditor((s) => s.deleteBoard);
+  const contrastAudit = useA11y((s) => s.contrastAudit);
   const [editingBoard, setEditingBoard] = useState<string | null>(null);
 
   const [view, setView] = useState<"Design" | "Split" | "Code" | "Console">("Design");
@@ -492,6 +495,8 @@ export function App() {
             {canvasReady && <MeasureOverlay api={excalidrawApi.current} />}
             {/* Numbered annotation pins anchored to the canvas (specs / review). */}
             {canvasReady && <AnnotationLayer api={excalidrawApi.current} />}
+            {/* Live WCAG contrast audit — flags low-contrast text (opt-in, Leonardo). */}
+            {canvasReady && <ContrastOverlay api={excalidrawApi.current} enabled={contrastAudit} />}
           </div>
           {/* code panel — Code (full) or Split (half) */}
           {(view === "Code" || view === "Split") && (

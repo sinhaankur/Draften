@@ -5,6 +5,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { type LayerEffects, type DropShadow, type BlendMode, DEFAULT_SHADOW, effectStyle } from "../canvas/effects";
 import { ColorPickerField } from "./ColorPickerField";
 import { InspectorSelect } from "./InspectorSelect";
+import { alphaFromHex, alphaHex, withAlpha } from "./color-alpha";
 
 /**
  * InspectPanel — the real properties inspector.
@@ -309,10 +310,14 @@ function FillRow({ value, onChange, api: _api }: { value: string; onChange: (v: 
       if (res?.sRGBHex) onChange(res.sRGBHex);
     } catch { /* user cancelled */ }
   };
+  // Real alpha from the colour (hex8 → %), so the opacity readout is truthful
+  // rather than a hardcoded "100%". Editing it rewrites the colour's alpha.
+  const alphaPct = alphaFromHex(value);
+  const setAlphaPct = (pct: number) => onChange(withAlpha(value, Math.min(100, Math.max(0, pct))));
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--sk-inspector-field, #ededed)", borderRadius: 6, padding: "0 8px", height: 26 }}>
-      <ColorPickerField value={toHex(value)} label="Fill" size={18} onChange={onChange} />
-      <input value={value.replace(/^#/, "").toUpperCase()} onChange={(e) => onChange("#" + e.target.value.replace(/[^0-9a-f]/gi, ""))}
+      <ColorPickerField value={value} label="Fill" size={18} onChange={onChange} />
+      <input value={value.replace(/^#/, "").slice(0, 6).toUpperCase()} onChange={(e) => onChange("#" + e.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6) + alphaHex(value))}
         style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", fontSize: 12, color: "var(--sk-text-1, #1d1d1b)", fontFamily: "var(--font-mono, monospace)", outline: "none", textTransform: "uppercase" }} />
       {canPick && (
         <button onClick={pick} title="Sample a colour from anywhere on screen (eyedropper)"
@@ -320,7 +325,10 @@ function FillRow({ value, onChange, api: _api }: { value: string; onChange: (v: 
           <Pipette size={13} />
         </button>
       )}
-      <span style={{ fontSize: 11.5, color: "var(--text-3, #8e8d88)" }}>100%</span>
+      <input type="number" min={0} max={100} value={alphaPct} aria-label="Fill opacity %"
+        onChange={(e) => { const v = parseInt(e.target.value); if (!Number.isNaN(v)) setAlphaPct(v); }}
+        style={{ width: 34, border: 0, background: "transparent", fontSize: 11.5, color: "var(--sk-text-3, #8e8d88)", fontFamily: "var(--font-mono, monospace)", outline: "none", textAlign: "right", flex: "none" }} />
+      <span style={{ fontSize: 11.5, color: "var(--text-3, #8e8d88)", flex: "none" }}>%</span>
     </div>
   );
 }
@@ -339,12 +347,6 @@ function Glyph({ type }: { type: string }) {
     case "frame": return <Frame size={sz} />;
     default: return <Dot size={sz} />;
   }
-}
-
-function toHex(c: string): string {
-  if (/^#[0-9a-f]{6}$/i.test(c)) return c;
-  if (/^#[0-9a-f]{3}$/i.test(c)) return "#" + c.slice(1).split("").map((x) => x + x).join("");
-  return "#000000"; // the native color input needs a hex; the text field keeps the real value
 }
 
 function sameSel(a: El[], b: El[]): boolean {
