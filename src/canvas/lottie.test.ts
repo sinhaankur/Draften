@@ -48,4 +48,17 @@ describe("lottie sizing + node", () => {
     expect(el.customData.lottie.data.w).toBe(400);
     expect(el.id).toMatch(/^lottie-/);
   });
+
+  it("survives a save→open JSON round-trip with its animation + play state intact", () => {
+    // "your files are yours": the node is plain JSON, so serialising the scene
+    // and reading it back must preserve the animation and loop/autoplay.
+    const el = makeLottieElement({ name: "Spinner", data: sample, loop: false, autoplay: true }, 0, 0);
+    const roundTripped = JSON.parse(JSON.stringify(el));
+    const meta = roundTripped.customData.lottie;
+    expect(meta.name).toBe("Spinner");
+    expect(meta.loop).toBe(false);
+    expect(meta.autoplay).toBe(true);
+    // the full animation data (layers) is preserved for the player to reload
+    expect(parseLottie(JSON.stringify(meta.data)).layers).toHaveLength(1);
+  });
 });

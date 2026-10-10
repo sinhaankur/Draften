@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Lock, Unlock, Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Group, PenLine, Dot, ChevronRight, ChevronDown, Plus, Copy, Trash2, ArrowUpToLine, ArrowDownToLine, Pencil, SquareDashedBottom } from "lucide-react";
+import { Eye, EyeOff, Lock, Unlock, Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Group, PenLine, Dot, ChevronRight, ChevronDown, Plus, Copy, Trash2, ArrowUpToLine, ArrowDownToLine, Pencil, SquareDashedBottom, Film } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { drawSkeletonOnCanvas } from "../canvas/apply-action";
@@ -26,7 +26,7 @@ type El = {
   id: string;
   type: string;
   name?: string | null;
-  customData?: { name?: string } | null;
+  customData?: { name?: string; lottie?: unknown } | null;
   text?: string;
   width?: number;
   height?: number;
@@ -318,6 +318,11 @@ type Row = { id: string; type: string; label: string; depth: number; opacity?: n
  * The layers TREE (SketchApp/Figma style): frames (artboards) at the top, their
  * children nested beneath, then any loose elements + groups. Newest on top.
  */
+/** Display kind for the layer glyph — a Lottie node reads as "lottie", not "rectangle". */
+function kindOf(e: El): string {
+  return e.customData?.lottie ? "lottie" : e.type;
+}
+
 function buildRows(els: El[], collapsed: Set<string>): Row[] {
   const rows: Row[] = [];
   const ordered = els.slice().reverse(); // newest first
@@ -329,7 +334,7 @@ function buildRows(els: El[], collapsed: Set<string>): Row[] {
     rows.push({ id: f.id, type: "frame", label: nameOf(f, els), depth: 0, opacity: f.opacity, locked: f.locked });
     if (collapsed.has(f.id)) { ordered.forEach((e) => { if (e.frameId === f.id) framed.add(e.id); }); continue; }
     const kids = ordered.filter((e) => e.frameId === f.id && e.type !== "frame");
-    for (const k of kids) { framed.add(k.id); rows.push({ id: k.id, type: k.type, label: nameOf(k, els), depth: 1, opacity: k.opacity, locked: k.locked }); }
+    for (const k of kids) { framed.add(k.id); rows.push({ id: k.id, type: kindOf(k), label: nameOf(k, els), depth: 1, opacity: k.opacity, locked: k.locked }); }
   }
 
   // 2) loose elements (not in a frame), grouped where they share a group id
@@ -341,9 +346,9 @@ function buildRows(els: El[], collapsed: Set<string>): Row[] {
       seenGroup.add(gid);
       const members = ordered.filter((x) => !x.frameId && (x.groupIds || []).includes(gid));
       rows.push({ id: gid, type: "group", label: `Group · ${members.length}`, depth: 0 });
-      for (const m of members) rows.push({ id: m.id, type: m.type, label: nameOf(m, els), depth: 1, opacity: m.opacity, locked: m.locked });
+      for (const m of members) rows.push({ id: m.id, type: kindOf(m), label: nameOf(m, els), depth: 1, opacity: m.opacity, locked: m.locked });
     } else if (!gid) {
-      rows.push({ id: e.id, type: e.type, label: nameOf(e, els), depth: 0, opacity: e.opacity, locked: e.locked });
+      rows.push({ id: e.id, type: kindOf(e), label: nameOf(e, els), depth: 0, opacity: e.opacity, locked: e.locked });
     }
   }
   return rows;
@@ -378,6 +383,7 @@ function Glyph({ type }: { type: string }) {
     case "arrow": return <MoveUpRight size={sz} />;
     case "line": return <Minus size={sz} />;
     case "image": return <Image size={sz} />;
+    case "lottie": return <Film size={sz} />;
     case "frame": return <Frame size={sz} />;
     case "group": return <Group size={sz} />;
     case "freedraw": return <PenLine size={sz} />;
