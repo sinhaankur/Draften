@@ -3,6 +3,8 @@ import { Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Dot, P
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { type LayerEffects, type DropShadow, type BlendMode, DEFAULT_SHADOW, effectStyle } from "../canvas/effects";
+import { ColorPickerField } from "./ColorPickerField";
+import { InspectorSelect } from "./InspectorSelect";
 
 /**
  * InspectPanel — the real properties inspector.
@@ -186,11 +188,11 @@ export function InspectPanel({ api }: Props) {
         {(fx.shadows ?? []).map((s, i) => (
           <div key={i} style={{ border: "1px solid var(--line,#e7e6e2)", borderRadius: 8, padding: 8, marginBottom: 6, background: "var(--surf,#fff)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-              <select value={s.kind} onChange={(e) => updateShadow(i, { kind: e.target.value as DropShadow["kind"] })}
-                style={{ flex: 1, border: "1px solid var(--line,#e7e6e2)", borderRadius: 6, padding: "3px 6px", fontSize: 11.5, background: "var(--canvas,#efeeeb)", color: "var(--t1,#1d1d1b)" }}>
-                <option value="drop">Drop shadow</option>
-                <option value="inner">Inner shadow</option>
-              </select>
+              <div style={{ flex: 1 }}>
+                <InspectorSelect label="Shadow type" value={s.kind}
+                  onChange={(v) => updateShadow(i, { kind: v as DropShadow["kind"] })}
+                  options={[{ value: "drop", label: "Drop shadow" }, { value: "inner", label: "Inner shadow" }]} />
+              </div>
               <button onClick={() => removeShadow(i)} title="Remove" style={{ border: 0, background: "transparent", color: "var(--text-3,#8e8d88)", cursor: "pointer", display: "grid", placeItems: "center" }}><Trash2 size={13} /></button>
             </div>
             <div style={grid2}>
@@ -216,10 +218,11 @@ export function InspectPanel({ api }: Props) {
           <Field label="Blur" value={fx.blur ?? 0} suffix="px" onChange={(v) => patchEffects({ ...fx, blur: Math.max(0, v) })} />
           <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--canvas,#efeeeb)", borderRadius: 7, padding: "3px 8px" }}>
             <span style={{ fontSize: 11, color: "var(--text-3,#8e8d88)", flex: "none" }}>Blend</span>
-            <select value={fx.blend ?? "normal"} onChange={(e) => patchEffects({ ...fx, blend: e.target.value as BlendMode })}
-              style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", fontSize: 11.5, color: "var(--t1,#1d1d1b)", outline: "none", textTransform: "capitalize" }}>
-              {BLEND_MODES.map((m) => <option key={m} value={m}>{m.replace("-", " ")}</option>)}
-            </select>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <InspectorSelect label="Blend mode" inline value={fx.blend ?? "normal"}
+                onChange={(v) => patchEffects({ ...fx, blend: v as BlendMode })}
+                options={BLEND_MODES.map((m) => ({ value: m, label: m.replace("-", " ") }))} />
+            </div>
           </div>
         </div>
       </Section>
@@ -292,11 +295,11 @@ function Field({ label, value, suffix, onChange }: { label: string; value: numbe
   );
 }
 
-/* A Figma fill/stroke row: swatch · hex · native eyedropper · opacity.
-   The swatch is a native <input type="color"> — on macOS that opens the real
-   system color panel (P3-aware, with the OS eyedropper). The pipette button uses
-   the native EyeDropper API (WebKit/Chromium) to sample ANY pixel on screen —
-   the prebuilt macOS color-sampling, invoked rather than re-implemented. */
+/* A Figma fill/stroke row: swatch · hex · eyedropper.
+   The swatch is now the React Aria (Adobe) ColorPickerField — a styleable,
+   keyboard-accessible popover that reads as part of Draften instead of the OS
+   dialog. The pipette still uses the native EyeDropper API (WebKit/Chromium) to
+   sample ANY pixel on screen — prebuilt OS colour-sampling, invoked not rebuilt. */
 function FillRow({ value, onChange, api: _api }: { value: string; onChange: (v: string) => void; api?: ExcalidrawImperativeAPI | null }) {
   const canPick = typeof window !== "undefined" && "EyeDropper" in window;
   const pick = async () => {
@@ -308,8 +311,7 @@ function FillRow({ value, onChange, api: _api }: { value: string; onChange: (v: 
   };
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--sk-inspector-field, #ededed)", borderRadius: 6, padding: "0 8px", height: 26 }}>
-      <input type="color" value={toHex(value)} onChange={(e) => onChange(e.target.value)} title="Open the system color panel"
-        style={{ width: 18, height: 18, border: "1px solid rgba(0,0,0,.12)", borderRadius: 4, padding: 0, background: "none", cursor: "pointer", flex: "none" }} />
+      <ColorPickerField value={toHex(value)} label="Fill" size={18} onChange={onChange} />
       <input value={value.replace(/^#/, "").toUpperCase()} onChange={(e) => onChange("#" + e.target.value.replace(/[^0-9a-f]/gi, ""))}
         style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", fontSize: 12, color: "var(--sk-text-1, #1d1d1b)", fontFamily: "var(--font-mono, monospace)", outline: "none", textTransform: "uppercase" }} />
       {canPick && (

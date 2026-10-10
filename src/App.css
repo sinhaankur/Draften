@@ -965,3 +965,50 @@ button[aria-disabled="true"] {
   outline: none;
 }
 .dft-color-input[data-focused] { border-color: var(--accent, #3d6b5f); }
+
+/* ── Inspector Select (React Aria, Adobe) — skinned to the inspector field ─── */
+.dft-select { width: 100%; }
+.dft-select-trigger {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  border: 1px solid var(--line, #e7e6e2);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  background: var(--canvas, #efeeeb);
+  color: var(--t1, #1d1d1b);
+  cursor: pointer;
+  text-transform: capitalize;
+}
+.dft-select-trigger--inline {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.dft-select-trigger[data-focus-visible] { outline: 2px solid var(--accent, #3d6b5f); outline-offset: 1px; }
+.dft-select-value { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dft-select-caret { font-size: 9px; color: var(--text-3, #8e8d88); flex: none; }
+
+.dft-select-popover {
+  background: var(--surf, #fff);
+  border: 1px solid var(--line, #e7e6e2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  padding: 4px;
+  min-width: var(--trigger-width);
+  max-height: 260px;
+  overflow: auto;
+}
+.dft-select-popover[data-entering] { animation: dft-pop-in 100ms ease; }
+.dft-select-listbox { outline: none; display: flex; flex-direction: column; gap: 1px; }
+.dft-select-item {
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--t1, #1d1d1b);
+  cursor: pointer;
+  outline: none;
+  text-transform: capitalize;
+}
+.dft-select-item[data-focused],
+.dft-select-item[data-hovered] { background: var(--accent-soft, #e2ebe7); }
+.dft-select-item[data-selected] { font-weight: 600; color: var(--accent, #3d6b5f); }
