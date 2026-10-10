@@ -636,7 +636,7 @@ export function App() {
             <AiPanel docked onClose={() => setDsTab("Design")} />
           )}
           {dsTab === "Review" && (
-            <ReviewPanel boardName={activeBoard?.name ?? "This board"} />
+            <ReviewPanel boardName={activeBoard?.name ?? "This board"} api={canvasReady ? excalidrawApi.current : null} />
           )}
         </aside>
       </div>

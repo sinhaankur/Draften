@@ -23,6 +23,18 @@ export function renameLayer(api: ExcalidrawImperativeAPI, id: string, name: stri
   commit(api, els);
 }
 
+/**
+ * Select a layer and scroll it into view — the "jump to this layer" action used
+ * by the contrast audit (click a badge) and selectable from panels. Uses
+ * Excalidraw's own scrollToContent so zoom/scroll land on the real element.
+ */
+export function selectAndReveal(api: ExcalidrawImperativeAPI, id: string) {
+  const el = api.getSceneElements().find((e) => e.id === id && !e.isDeleted);
+  if (!el) return;
+  api.updateScene({ appState: { ...api.getAppState(), selectedElementIds: { [id]: true } } });
+  try { api.scrollToContent([el], { fitToContent: false, animate: true }); } catch { /* older api */ }
+}
+
 /** Lock / unlock — a locked layer can't be selected or moved on the canvas. */
 export function setLocked(api: ExcalidrawImperativeAPI, id: string, locked: boolean) {
   const els = api.getSceneElements().map((e) => (e.id === id ? { ...e, locked } : e));

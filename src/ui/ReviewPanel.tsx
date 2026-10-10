@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPin, Plus, Trash2, Contrast } from "lucide-react";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useChangelog } from "../state/changelog";
 import { useAnnotations } from "../state/annotations-store";
 import { useA11y } from "../state/a11y";
+import { auditContrast, type AuditEl, type ContrastFlag } from "../canvas/contrast-audit";
+import { selectAndReveal } from "../canvas/layer-actions";
 
 /**
  * ReviewPanel — a real, working review flow.
@@ -26,7 +29,7 @@ function save(s: { comments: Comment[]; verdict: Verdict }) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage off */ }
 }
 
-export function ReviewPanel({ boardName }: { boardName: string }) {
+export function ReviewPanel({ boardName, api }: { boardName: string; api?: ExcalidrawImperativeAPI | null }) {
   const init = load();
   const [comments, setComments] = useState<Comment[]>(init.comments);
   const [verdict, setVerdict] = useState<Verdict>(init.verdict);
@@ -58,7 +61,7 @@ export function ReviewPanel({ boardName }: { boardName: string }) {
     <div className="pane-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <AnnotationsList />
 
-      <A11yAudit />
+      <A11yAudit api={api} />
 
       <div>
         <div style={{ fontSize: 13, fontWeight: 600 }}>{boardName}</div>
@@ -168,29 +171,79 @@ function AnnotationsList() {
   );
 }
 
-/* Accessibility audit toggle — turns the live canvas contrast overlay on/off.
-   When on, text layers that fail WCAG AA against their background get a red
-   ratio badge on the canvas (powered by Adobe Leonardo). Opt-in, like Figma's
-   accessibility plugins. */
-function A11yAudit() {
+/* Accessibility audit — a live WCAG contrast check.
+   The switch turns the on-canvas badge overlay on/off; the panel ALSO always
+   shows how many text layers currently fail (polled from the scene) and lists
+   them worst-first, each a one-click jump-to-fix. Powered by Adobe Leonardo.
+   Opt-in overlay, like Figma's accessibility plugins. */
+function A11yAudit({ api }: { api?: ExcalidrawImperativeAPI | null }) {
   const on = useA11y((s) => s.contrastAudit);
   const toggle = useA11y((s) => s.toggleContrastAudit);
+  const flags = useContrastFlags(api);
+
   return (
     <div style={{ border: "1px solid var(--line, #e7e6e2)", borderRadius: 10, padding: 10, background: "var(--surf,#fff)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 8 }}>
         <Contrast size={14} style={{ color: "var(--accent,#3d6b5f)" }} />
         <span style={{ fontSize: 12.5, fontWeight: 600 }}>Accessibility</span>
+        {/* live count badge: green when clean, red when issues */}
+        <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999,
+          background: flags.length ? "rgba(178,59,59,.12)" : "rgba(31,122,77,.12)",
+          color: flags.length ? "#b23b3b" : "#1f7a4d" }}>
+          {flags.length ? `${flags.length} issue${flags.length > 1 ? "s" : ""}` : "✓ No issues"}
+        </span>
       </div>
+
       <button onClick={toggle} role="switch" aria-checked={on}
         style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", border: `1px solid ${on ? "var(--accent,#3d6b5f)" : "var(--line,#e7e6e2)"}`, borderRadius: 8, padding: "7px 9px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", background: on ? "var(--accent-soft,#e2ebe7)" : "transparent", color: on ? "var(--accent,#3d6b5f)" : "var(--t1,#1d1d1b)" }}>
         <span style={{ flex: "none", width: 30, height: 18, borderRadius: 999, background: on ? "var(--accent,#3d6b5f)" : "var(--line,#e7e6e2)", position: "relative", transition: "background .15s" }}>
           <span style={{ position: "absolute", top: 2, left: on ? 14 : 2, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
         </span>
-        <span style={{ flex: 1, textAlign: "left" }}>Contrast audit {on ? "on" : "off"}</span>
+        <span style={{ flex: 1, textAlign: "left" }}>Show badges on canvas</span>
       </button>
-      <p style={{ fontSize: 11.5, color: "var(--text-3,#8e8d88)", margin: "8px 0 0", lineHeight: 1.5 }}>
-        Flags text layers that fail WCAG AA against their background, right on the canvas.
-      </p>
+
+      {flags.length === 0 ? (
+        <p style={{ fontSize: 11.5, color: "var(--text-3,#8e8d88)", margin: "8px 0 0", lineHeight: 1.5 }}>
+          Text layers are legible against their backgrounds (WCAG AA). New low-contrast text is flagged here and on the canvas.
+        </p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
+          {[...flags].sort((a, b) => a.ratio - b.ratio).map((f) => (
+            <button key={f.id} onClick={() => api && selectAndReveal(api, f.id)} title={`${f.ratio.toFixed(2)}:1 — needs ${f.need}:1. Click to select on canvas.`}
+              style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "1px solid var(--line,#e7e6e2)", borderRadius: 7, padding: "6px 8px", background: "transparent", cursor: "pointer" }}>
+              <span style={{ flex: "none", width: 12, height: 12, borderRadius: 3, background: f.bg, border: "1px solid rgba(0,0,0,.12)" }} />
+              <span style={{ flex: "none", width: 12, height: 12, borderRadius: 3, background: f.fg, border: "1px solid rgba(0,0,0,.12)", marginLeft: -4 }} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--t1,#1d1d1b)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.label}</span>
+              <span style={{ flex: "none", fontSize: 10.5, fontWeight: 600, fontFamily: "var(--font-mono,monospace)", color: "#b23b3b" }}>{f.ratio.toFixed(1)}:1</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+/** Poll the live scene for contrast failures (light interval, same as the overlay). */
+function useContrastFlags(api?: ExcalidrawImperativeAPI | null): ContrastFlag[] {
+  const [flags, setFlags] = useState<ContrastFlag[]>([]);
+  useEffect(() => {
+    if (!api) { setFlags([]); return; }
+    let raf = 0;
+    const tick = () => {
+      try {
+        const next = auditContrast(api.getSceneElements() as unknown as AuditEl[]);
+        setFlags((prev) => (sameIds(prev, next) ? prev : next));
+      } catch { /* scene not ready */ }
+      raf = window.setTimeout(tick, 400) as unknown as number;
+    };
+    tick();
+    return () => window.clearTimeout(raf);
+  }, [api]);
+  return flags;
+}
+
+function sameIds(a: ContrastFlag[], b: ContrastFlag[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i].id !== b[i].id || a[i].ratio !== b[i].ratio) return false;
+  return true;
 }
