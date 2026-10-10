@@ -266,6 +266,43 @@ export async function openFile(api: ExcalidrawImperativeAPI): Promise<string | n
   });
 }
 
+/**
+ * Place an After Effects (Lottie/Bodymovin) animation on the canvas. Opens a
+ * .json/.lottie picker, validates it's really a Lottie, and drops a placeholder
+ * node near the viewport centre (LottieOverlay paints the live animation over
+ * it). Returns the animation's name, or null on cancel/invalid. Throws with a
+ * readable message on a bad file so the caller can toast it.
+ */
+export async function placeLottie(api: ExcalidrawImperativeAPI): Promise<string | null> {
+  const { parseLottie, makeLottieElement } = await import("../canvas/lottie");
+  return new Promise((resolve, reject) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,.lottie,application/json";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) { resolve(null); return; }
+      try {
+        const data = parseLottie(await file.text());
+        const name = file.name.replace(/\.(json|lottie)$/i, "");
+        // drop near the centre of the current viewport
+        const st = api.getAppState() as unknown as { scrollX: number; scrollY: number; zoom: { value: number }; width: number; height: number };
+        const cx = -st.scrollX + (st.width ?? 1200) / 2 / st.zoom.value;
+        const cy = -st.scrollY + (st.height ?? 800) / 2 / st.zoom.value;
+        const el = makeLottieElement({ name, data, loop: true, autoplay: true }, cx - 120, cy - 120);
+        api.updateScene({
+          elements: [...api.getSceneElements(), el] as Parameters<typeof api.updateScene>[0]["elements"],
+          appState: { ...api.getAppState(), selectedElementIds: { [el.id]: true } },
+        });
+        resolve(name);
+      } catch (e) {
+        reject(e instanceof Error ? e : new Error("Could not read the animation."));
+      }
+    };
+    input.click();
+  });
+}
+
 /** Only the appState fields worth persisting (the rest is transient UI). */
 function pickAppState(s: Record<string, unknown>): Record<string, unknown> {
   return {

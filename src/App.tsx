@@ -39,6 +39,7 @@ import { MeasureOverlay } from "./ui/MeasureOverlay";
 import { ComponentsPanel } from "./ui/ComponentsPanel";
 import { AnnotationLayer } from "./ui/AnnotationLayer";
 import { ContrastOverlay } from "./ui/ContrastOverlay";
+import { LottieOverlay } from "./ui/LottieOverlay";
 import { useA11y } from "./state/a11y";
 import { useAnnotations } from "./state/annotations-store";
 import { StylesPanel } from "./ui/StylesPanel";
@@ -497,6 +498,8 @@ export function App() {
             {canvasReady && <AnnotationLayer api={excalidrawApi.current} />}
             {/* Live WCAG contrast audit — flags low-contrast text (opt-in, Leonardo). */}
             {canvasReady && <ContrastOverlay api={excalidrawApi.current} enabled={contrastAudit} />}
+            {/* Live After Effects (Lottie) animations painted over their placeholder nodes. */}
+            {canvasReady && <LottieOverlay api={excalidrawApi.current} />}
           </div>
           {/* code panel — Code (full) or Split (half) */}
           {(view === "Code" || view === "Split") && (

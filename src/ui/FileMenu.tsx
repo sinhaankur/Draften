@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderOpen, Save, Download, ChevronDown, Package, FileCode, Code2, FileText } from "lucide-react";
+import { FolderOpen, Save, Download, ChevronDown, Package, FileCode, Code2, FileText, Film } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { saveDraften, saveExcalidraw, exportSvg, exportPng, exportPdf, exportVectorPdf, copyLayerCss, openFile } from "../io/files";
+import { saveDraften, saveExcalidraw, exportSvg, exportPng, exportPdf, exportVectorPdf, copyLayerCss, openFile, placeLottie } from "../io/files";
 import { downloadProject, downloadStandaloneHtml } from "../export/project";
 
 /**
@@ -71,6 +71,7 @@ export function FileMenu({ api, name, onOpened, onToast }: {
           ) : (
             <>
               {item(<FolderOpen size={15} />, "Open…", "⌘O", () => openFile(api).then((n) => n && onOpened?.(n)))}
+              {item(<Film size={15} />, "Place animation (Lottie)…", "", () => { void placeLottie(api).then((n) => n && onToast?.(`Placed “${n}”`)).catch((e) => onToast?.(e.message)); })}
               {sep}
               {groupLabel("Save")}
               {item(<Save size={15} />, "Save (.draften.json)", "⌘S", () => saveDraften(api, name))}
