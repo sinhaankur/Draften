@@ -8,6 +8,8 @@
  * Inspect panel can edit every piece.
  */
 
+import { gkgPackSkeleton } from "./gkg-pack";
+
 type Skeleton = Array<Record<string, unknown>>;
 
 // A calm, neutral kit shared by the templates (matches Draften's own tokens).
@@ -212,6 +214,13 @@ export const TEMPLATES: TemplateDef[] = [
     build: () => [
       rect(80, 80, 390, 844, { label: { ...label("Frame · 390×844"), fontSize: 11, strokeColor: MUTED, verticalAlign: "top" } }),
     ],
+  },
+  {
+    id: "gkg-pack",
+    name: "GKG Platform 2.0 — design pack",
+    blurb: "A semantic PDF→design rebuild: key screens as real artboards composed from a shared component kit (nav, pills, tiles, table).",
+    tags: ["system", "rebuild", "pdf"],
+    build: () => gkgPackSkeleton(),
   },
   {
     id: "sinhaankur",
