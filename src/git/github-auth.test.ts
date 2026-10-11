@@ -34,17 +34,28 @@ describe("github-auth · device flow", () => {
   });
 
   it("signInWithGitHub polls through 'pending' then returns the token", async () => {
-    const seq = [
-      json({ device_code: "dc", user_code: "AAAA-BBBB", verification_uri: "https://github.com/login/device", expires_in: 900, interval: 0 }),
-      json({ error: "authorization_pending" }),
-      json({ access_token: "ght_final" }),
-    ];
-    let i = 0;
-    vi.stubGlobal("fetch", vi.fn(async () => seq[Math.min(i++, seq.length - 1)]));
-    let shownCode = "";
-    const token = await signInWithGitHub({ onCode: (d) => { shownCode = d.user_code; } });
-    expect(shownCode).toBe("AAAA-BBBB"); // the UI was handed the code to show
-    expect(token).toBe("ght_final");
+    // The poll floors its interval at 1s (Math.max(1, interval)) so it never
+    // hammers GitHub — real timers made this test wait ~2s and flake under load.
+    // Fake timers make the between-poll delay instant AND deterministic.
+    vi.useFakeTimers();
+    try {
+      const seq = [
+        json({ device_code: "dc", user_code: "AAAA-BBBB", verification_uri: "https://github.com/login/device", expires_in: 900, interval: 0 }),
+        json({ error: "authorization_pending" }),
+        json({ access_token: "ght_final" }),
+      ];
+      let i = 0;
+      vi.stubGlobal("fetch", vi.fn(async () => seq[Math.min(i++, seq.length - 1)]));
+      let shownCode = "";
+      const promise = signInWithGitHub({ onCode: (d) => { shownCode = d.user_code; } });
+      // advance through the poll delays without waiting in real time
+      await vi.runAllTimersAsync();
+      const token = await promise;
+      expect(shownCode).toBe("AAAA-BBBB"); // the UI was handed the code to show
+      expect(token).toBe("ght_final");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("signInWithGitHub aborts when cancelled", async () => {

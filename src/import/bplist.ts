@@ -49,9 +49,22 @@ export function parseBinaryPlist(bytes: Uint8Array): PlistValue {
   }
 
   const cache = new Map<number, PlistValue>();
+  // Guard against a malformed plist whose object graph is cyclic (A → A, or
+  // A → B → A). The cache is only populated AFTER an object is fully read, so it
+  // can't break a cycle on its own — a dedicated "currently reading" set does,
+  // turning an infinite recursion / stack overflow into a clean thrown error.
+  const inProgress = new Set<number>();
 
   function readObject(index: number): PlistValue {
     if (cache.has(index)) return cache.get(index)!;
+    // bounds + cycle checks on the untrusted index before any read
+    if (index < 0 || index >= offsets.length) {
+      throw new Error(`Corrupt plist: object reference ${index} out of range (0..${offsets.length - 1})`);
+    }
+    if (inProgress.has(index)) {
+      throw new Error(`Corrupt plist: cyclic object reference at ${index}`);
+    }
+    inProgress.add(index);
     let pos = offsets[index];
     const marker = dv.getUint8(pos);
     const type = marker >> 4;
@@ -117,6 +130,7 @@ export function parseBinaryPlist(bytes: Uint8Array): PlistValue {
         value = null;
     }
     cache.set(index, value);
+    inProgress.delete(index);
     return value;
   }
 
