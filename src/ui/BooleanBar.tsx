@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { booleanCombine, pathToLineSkeleton, type BoolOp, type GeomEl } from "../canvas/boolean-ops";
+import { useSceneSync } from "./use-scene-sync";
 
 /**
  * BooleanBar — combine the selected shapes (Union · Subtract · Intersect ·
@@ -24,21 +25,14 @@ const COMBINABLE = new Set(["rectangle", "ellipse", "diamond", "line", "freedraw
 export function BooleanBar({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [count, setCount] = useState(0);
 
-  useEffect(() => {
-    if (!api) return;
-    let t = 0;
-    const tick = () => {
-      try {
-        const st = api.getAppState();
-        const ids = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]);
-        const els = api.getSceneElements().filter((e) => ids.includes(e.id) && !e.isDeleted && COMBINABLE.has(e.type));
-        setCount((c) => (c === els.length ? c : els.length));
-      } catch { /* not ready */ }
-      t = window.setTimeout(tick, 300) as unknown as number;
-    };
-    tick();
-    return () => window.clearTimeout(t);
-  }, [api]);
+  useSceneSync(api, () => {
+    try {
+      const st = api!.getAppState();
+      const ids = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]);
+      const els = api!.getSceneElements().filter((e) => ids.includes(e.id) && !e.isDeleted && COMBINABLE.has(e.type));
+      setCount((c) => (c === els.length ? c : els.length));
+    } catch { /* not ready */ }
+  });
 
   if (!api || count < 2) return null;
 

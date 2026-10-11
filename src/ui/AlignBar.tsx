@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd,
   AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
   AlignHorizontalSpaceBetween, AlignVerticalSpaceBetween, Wand2, Rows3, Columns3,
 } from "lucide-react";
+
+import { useSceneSync } from "./use-scene-sync";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { distribute as tidyDistribute, averageGap, snapToScale, type Box } from "../canvas/measure";
@@ -20,20 +22,13 @@ type El = { id: string; x: number; y: number; width: number; height: number; isD
 export function AlignBar({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [count, setCount] = useState(0);
 
-  useEffect(() => {
-    if (!api) return;
-    let t = 0;
-    const tick = () => {
-      try {
-        const st = api.getAppState();
-        const n = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]).length;
-        setCount((c) => (c === n ? c : n));
-      } catch { /* not ready */ }
-      t = window.setTimeout(tick, 300) as unknown as number;
-    };
-    tick();
-    return () => window.clearTimeout(t);
-  }, [api]);
+  useSceneSync(api, () => {
+    try {
+      const st = api!.getAppState();
+      const n = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]).length;
+      setCount((c) => (c === n ? c : n));
+    } catch { /* not ready */ }
+  });
 
   if (!api || count < 2) return null;
 

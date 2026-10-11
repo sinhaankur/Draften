@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+
+import { useSceneSync } from "./use-scene-sync";
 import { Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Dot, Plus, Trash2, Pipette, Film, Play, Pause, Repeat } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
@@ -45,23 +47,16 @@ export function InspectPanel({ api }: Props) {
   const [sel, setSel] = useState<El[]>([]);
   const [, force] = useState(0);
 
-  // Poll selection from the live scene (Excalidraw doesn't expose a selection
-  // subscription; a light interval keeps the panel in sync without coupling).
-  useEffect(() => {
-    if (!api) return;
-    let raf = 0;
-    const tick = () => {
-      try {
-        const st = api.getAppState();
-        const ids = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]);
-        const els = api.getSceneElements().filter((e) => ids.includes(e.id) && !e.isDeleted) as unknown as El[];
-        setSel((prev) => (sameSel(prev, els) ? prev : els));
-      } catch { /* scene not ready */ }
-      raf = window.setTimeout(tick, 250) as unknown as number;
-    };
-    tick();
-    return () => window.clearTimeout(raf);
-  }, [api]);
+  // Keep the inspector in sync with the live selection via Excalidraw's onChange
+  // (push, not a 250ms poll — no lag/flicker when you select or edit a layer).
+  useSceneSync(api, () => {
+    try {
+      const st = api!.getAppState();
+      const ids = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]);
+      const els = api!.getSceneElements().filter((e) => ids.includes(e.id) && !e.isDeleted) as unknown as El[];
+      setSel((prev) => (sameSel(prev, els) ? prev : els));
+    } catch { /* scene not ready */ }
+  });
 
   if (!api) return <Empty text="Canvas is loading…" />;
   // Empty selection → render nothing; the Design tab owns the no-selection state

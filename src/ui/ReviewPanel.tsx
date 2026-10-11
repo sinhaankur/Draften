@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { MapPin, Plus, Trash2, Contrast, Wand2 } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
@@ -7,6 +7,7 @@ import { useAnnotations } from "../state/annotations-store";
 import { useA11y } from "../state/a11y";
 import { auditContrast, type AuditEl, type ContrastFlag } from "../canvas/contrast-audit";
 import { selectAndReveal, fixContrast } from "../canvas/layer-actions";
+import { useSceneSync } from "./use-scene-sync";
 
 /**
  * ReviewPanel — a real, working review flow.
@@ -236,22 +237,16 @@ function A11yAudit({ api }: { api?: ExcalidrawImperativeAPI | null }) {
   );
 }
 
-/** Poll the live scene for contrast failures (light interval, same as the overlay). */
+/** Watch the live scene for contrast failures — pushed off Excalidraw's onChange
+ *  (contrast depends only on element colours, not the viewport, so no poll). */
 function useContrastFlags(api?: ExcalidrawImperativeAPI | null): ContrastFlag[] {
   const [flags, setFlags] = useState<ContrastFlag[]>([]);
-  useEffect(() => {
-    if (!api) { setFlags([]); return; }
-    let raf = 0;
-    const tick = () => {
-      try {
-        const next = auditContrast(api.getSceneElements() as unknown as AuditEl[]);
-        setFlags((prev) => (sameIds(prev, next) ? prev : next));
-      } catch { /* scene not ready */ }
-      raf = window.setTimeout(tick, 400) as unknown as number;
-    };
-    tick();
-    return () => window.clearTimeout(raf);
-  }, [api]);
+  useSceneSync(api ?? null, () => {
+    try {
+      const next = auditContrast(api!.getSceneElements() as unknown as AuditEl[]);
+      setFlags((prev) => (sameIds(prev, next) ? prev : next));
+    } catch { /* scene not ready */ }
+  });
   return flags;
 }
 

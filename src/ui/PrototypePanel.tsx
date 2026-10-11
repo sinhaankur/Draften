@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Play, Link2, Trash2, Presentation } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { usePrototype, type Animation } from "../state/prototype";
+import { useSceneSync } from "./use-scene-sync";
 
 /**
  * PrototypePanel — real interactions (Figma/Sketch prototyping).
@@ -28,24 +29,17 @@ export function PrototypePanel({ api, onPlay, onPresent, activeBoardName }: {
   const [anim, setAnim] = useState<Animation>("Smart animate");
   const [ms, setMs] = useState(400);
 
-  useEffect(() => {
-    if (!api) return;
-    let t = 0;
-    const tick = () => {
-      try {
-        const scene = api.getSceneElements() as unknown as El[];
-        const fr = scene.filter((e) => e.type === "frame" && !e.isDeleted);
-        setFrames((p) => (p.length === fr.length && p.every((x, i) => x.id === fr[i].id) ? p : fr));
-        const st = api.getAppState();
-        const ids = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]);
-        const one = ids.length === 1 ? scene.find((e) => e.id === ids[0] && !e.isDeleted) : null;
-        setSel((p) => (p?.id === one?.id ? p : one ?? null));
-      } catch { /* not ready */ }
-      t = window.setTimeout(tick, 300) as unknown as number;
-    };
-    tick();
-    return () => window.clearTimeout(t);
-  }, [api]);
+  useSceneSync(api, () => {
+    try {
+      const scene = api!.getSceneElements() as unknown as El[];
+      const fr = scene.filter((e) => e.type === "frame" && !e.isDeleted);
+      setFrames((p) => (p.length === fr.length && p.every((x, i) => x.id === fr[i].id) ? p : fr));
+      const st = api!.getAppState();
+      const ids = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]);
+      const one = ids.length === 1 ? scene.find((e) => e.id === ids[0] && !e.isDeleted) : null;
+      setSel((p) => (p?.id === one?.id ? p : one ?? null));
+    } catch { /* not ready */ }
+  });
 
   const nameOf = (e: El) => e.customData?.name || e.name || (e.type === "text" ? (e.text || "").slice(0, 24) : e.type);
 

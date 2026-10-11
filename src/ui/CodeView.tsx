@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { toHtml, toReact } from "../export/codegen";
+import { useSceneSync } from "./use-scene-sync";
 
 /**
  * CodeView — real generated code from the live canvas.
@@ -15,18 +16,13 @@ export function CodeView({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    if (!api) return;
-    const gen = () => {
-      try {
-        const els = api.getSceneElements();
-        setCode(lang === "html" ? toHtml(els) : toReact(els));
-      } catch { /* scene not ready */ }
-    };
-    gen();
-    const id = window.setInterval(gen, 600);
-    return () => window.clearInterval(id);
-  }, [api, lang]);
+  // Regenerate code when the scene changes (push off onChange, not a 600ms poll).
+  useSceneSync(api, () => {
+    try {
+      const els = api!.getSceneElements();
+      setCode(lang === "html" ? toHtml(els) : toReact(els));
+    } catch { /* scene not ready */ }
+  }, { safetyMs: 2000 });
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch { /* clipboard blocked */ }

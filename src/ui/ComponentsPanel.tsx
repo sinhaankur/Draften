@@ -32,20 +32,22 @@ export function ComponentsPanel({ api, onOpenTemplates, onGenerate }: {
   const [status, setStatus] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
-  // poll selection so "Create from selection" knows if it's available
+  // Track the selection size (so "Create from selection" knows if it's available)
+  // event-driven off Excalidraw's onChange — no 300ms poll lag. A slow safety-net
+  // interval covers any change that doesn't emit onChange.
   useEffect(() => {
     if (!api || !enabled) return;
-    let t = 0;
-    const tick = () => {
+    const sync = () => {
       try {
         const st = api.getAppState();
         const n = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]).length;
         setSelCount((c) => (c === n ? c : n));
       } catch { /* not ready */ }
-      t = window.setTimeout(tick, 300) as unknown as number;
     };
-    tick();
-    return () => window.clearTimeout(t);
+    sync();
+    const unsub = api.onChange?.(sync);
+    const safety = window.setInterval(sync, 1500);
+    return () => { try { unsub?.(); } catch { /* older api */ } window.clearInterval(safety); };
   }, [api, enabled]);
 
   const selectedEls = (): El[] => {
