@@ -150,3 +150,88 @@ describe("documentToSkeleton — imported doc → canvas", () => {
     expect(rect.y).toBe(110);
   });
 });
+
+describe("documentToSkeleton — diagram node types render as themselves", () => {
+  it("renders a diamond shape with a centred label", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      s1: { id: "s1", type: "shape", name: "Decision", shape: "diamond", frame: { x: 0, y: 0, width: 120, height: 80 }, fills: [{ kind: "solid", color: "#ffffff" }], label: "Yes?" } as never,
+    };
+    const [el] = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    expect(el.type).toBe("diamond");
+    expect((el.label as { text: string }).text).toBe("Yes?");
+  });
+
+  it("renders a non-native shape (cylinder) as a rounded rectangle, label kept", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      s1: { id: "s1", type: "shape", name: "DB", shape: "cylinder", frame: { x: 0, y: 0, width: 100, height: 120 }, fills: [{ kind: "solid", color: "#eef4f2" }], label: "Database" } as never,
+    };
+    const [el] = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    expect(el.type).toBe("rectangle");
+    expect(el.roundness).toBeTruthy();
+    expect((el.label as { text: string }).text).toBe("Database");
+  });
+
+  it("renders a connector as an arrow bound to its from/to nodes", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      a: { id: "a", type: "shape", name: "A", shape: "rect", frame: { x: 0, y: 0, width: 80, height: 40 }, fills: [{ kind: "solid", color: "#fff" }] } as never,
+      b: { id: "b", type: "shape", name: "B", shape: "rect", frame: { x: 300, y: 0, width: 80, height: 40 }, fills: [{ kind: "solid", color: "#fff" }] } as never,
+      c: { id: "c", type: "connector", name: "edge", frame: { x: 0, y: 0, width: 300, height: 40 }, from: { nodeId: "a" }, to: { nodeId: "b" }, routing: "straight", stroke: { paint: { kind: "solid", color: "#333" }, width: 2 }, endArrow: "arrow" } as never,
+    };
+    const sk = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    const arrow = sk.find((s) => s.type === "arrow")!;
+    expect(arrow).toBeTruthy();
+    expect((arrow.start as { id: string }).id).toBe("a");
+    expect((arrow.end as { id: string }).id).toBe("b");
+    expect(arrow.endArrowhead).toBe("arrow");
+    expect(arrow.startArrowhead).toBeNull();
+  });
+
+  it("renders a sticky note as a solid rounded card with its text", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      n1: { id: "n1", type: "sticky", name: "Idea", frame: { x: 0, y: 0, width: 160, height: 160 }, text: "Try this", fill: { kind: "solid", color: "#fff6c2" } } as never,
+    };
+    const [el] = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    expect(el.type).toBe("rectangle");
+    expect(el.backgroundColor).toBe("#fff6c2");
+    expect(el.roundness).toBeTruthy();
+    expect((el.label as { text: string }).text).toBe("Try this");
+  });
+
+  it("renders a mind node as a labelled pill", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      m1: { id: "m1", type: "mindNode", name: "Root", frame: { x: 0, y: 0, width: 140, height: 44 }, text: "Central idea" } as never,
+    };
+    const [el] = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    expect(el.type).toBe("rectangle");
+    expect(el.roundness).toBeTruthy();
+    expect((el.label as { text: string }).text).toBe("Central idea");
+  });
+
+  it("renders a journey stage as a titled card with action/touchpoint lines", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      j1: { id: "j1", type: "journeyStage", name: "Awareness", title: "Awareness", frame: { x: 0, y: 0, width: 200, height: 260 }, actions: ["sees ad", "searches"], touchpoints: ["social"], emotion: 0.2, pains: [] } as never,
+    };
+    const sk = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    expect(sk[0].type).toBe("rectangle");         // the card
+    const title = sk.find((s) => s.type === "text" && (s.text as string) === "Awareness");
+    expect(title).toBeTruthy();                   // title text
+    const rows = sk.find((s) => s.type === "text" && (s.text as string).includes("sees ad"));
+    expect(rows).toBeTruthy();                     // stacked action/touchpoint lines
+  });
+
+  it("no longer sends diagram nodes to the fallback hairline box", () => {
+    const doc = createEmptyDocument("test");
+    doc.nodes = {
+      n1: { id: "n1", type: "sticky", name: "S", frame: { x: 0, y: 0, width: 100, height: 100 }, text: "x", fill: { kind: "solid", color: "#fff6c2" } } as never,
+    };
+    const [el] = documentToSkeleton(doc) as Array<Record<string, unknown>>;
+    // the fallback uses transparent background; a real sticky is solid yellow
+    expect(el.backgroundColor).not.toBe("transparent");
+  });
+});

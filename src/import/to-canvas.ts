@@ -166,6 +166,97 @@ export function documentToSkeleton(doc: DraftenDocument): Skeleton {
         }
         break;
       }
+      case "shape": {
+        // A diagram shape (OmniGraffle-style): a box/diamond with a centred label.
+        // Excalidraw has diamond + rectangle natively; cylinder/hexagon/cloud have
+        // no primitive, so they render as a rounded rect (shape kept in the model).
+        const s = node as { shape?: string; fills?: Paint[]; label?: string };
+        const fill = solid(s.fills, "#ffffff");
+        const type = s.shape === "diamond" ? "diamond" : "rectangle";
+        const rounded = s.shape === "roundRect" || s.shape === "cylinder" || s.shape === "cloud" || s.shape === "hexagon";
+        out.push({
+          ...base, type, x, y, width: w, height: h,
+          backgroundColor: fill,
+          strokeColor: sp.strokeColor ?? (fill === "#ffffff" || fill === "transparent" ? INK : darken(fill)),
+          strokeWidth: (sp.strokeWidth as number) ?? 1,
+          ...(type === "rectangle" && rounded ? { roundness: { type: 3 } } : {}),
+          ...(s.label ? { label: { text: s.label, fontSize: 14, fontFamily: 2, strokeColor: INK } } : {}),
+          ...xf,
+        });
+        break;
+      }
+      case "connector": {
+        // A smart connector → an Excalidraw arrow. When an endpoint is attached to
+        // a node, BIND to it (start/end refs) so the arrow follows that shape when
+        // it moves — the OmniGraffle behaviour. Otherwise use free points.
+        const c = node as {
+          from?: { nodeId?: string; point?: { x: number; y: number } };
+          to?: { nodeId?: string; point?: { x: number; y: number } };
+          stroke?: Stroke; startArrow?: string; endArrow?: string;
+        };
+        // `from`/`to` can be missing on a malformed import or a half-built AI
+        // action — default them so one bad connector never crashes the whole
+        // canvas render (it took down every node before this guard).
+        const from = c.from ?? {};
+        const to = c.to ?? {};
+        const cs = strokeProps(c.stroke);
+        // endpoints: use the node's frame as start/end, else explicit points, else the frame box
+        const sx = from.point?.x ?? x, sy = from.point?.y ?? y;
+        const ex = to.point?.x ?? (x + w), ey = to.point?.y ?? (y + h);
+        const el: Record<string, unknown> = {
+          ...base, type: "arrow",
+          x: sx, y: sy,
+          points: [[0, 0], [ex - sx, ey - sy]],
+          strokeColor: cs.strokeColor ?? INK,
+          strokeWidth: (cs.strokeWidth as number) ?? 1,
+          endArrowhead: c.endArrow && c.endArrow !== "none" ? "arrow" : null,
+          startArrowhead: c.startArrow && c.startArrow !== "none" ? "arrow" : null,
+          ...xf,
+        };
+        // bind to attached nodes so the arrow snaps + follows (Excalidraw skeleton refs)
+        if (from.nodeId) el.start = { id: from.nodeId };
+        if (to.nodeId) el.end = { id: to.nodeId };
+        out.push(el);
+        break;
+      }
+      case "sticky": {
+        // A sticky note → a solid, soft-yellow rounded card with its text inside.
+        const st = node as { text?: string; fill?: Paint };
+        const bg = st.fill && st.fill.kind === "solid" ? st.fill.color : "#fff6c2";
+        out.push({
+          ...base, type: "rectangle", x, y, width: w, height: h,
+          backgroundColor: bg, strokeColor: darken(bg), roundness: { type: 3 },
+          label: { text: st.text || node.name || "Note", fontSize: 13, fontFamily: 2, strokeColor: INK },
+          ...xf,
+        });
+        break;
+      }
+      case "mindNode": {
+        // A mind-map node → a rounded pill with its text centred.
+        const m = node as { text?: string };
+        out.push({
+          ...base, type: "rectangle", x, y, width: w, height: h,
+          backgroundColor: "#eef4f2", strokeColor: "#3d6b5f", roundness: { type: 3 },
+          label: { text: m.text || node.name || "Idea", fontSize: 14, fontFamily: 2, strokeColor: INK },
+          ...xf,
+        });
+        break;
+      }
+      case "journeyStage": {
+        // A journey-map column → a titled card; the title rides as the label and
+        // the action/touchpoint rows render as stacked text lines beneath it.
+        const j = node as { title?: string; actions?: string[]; touchpoints?: string[] };
+        out.push({
+          ...base, type: "rectangle", x, y, width: w, height: h,
+          backgroundColor: "#ffffff", strokeColor: LINE, roundness: { type: 3 }, ...xf,
+        });
+        out.push({ ...base, type: "text", x: x + 10, y: y + 10, text: j.title || node.name || "Stage", fontSize: 14, fontFamily: 2, strokeColor: INK, ...xf });
+        const lines = [...(j.actions ?? []), ...(j.touchpoints ?? [])].slice(0, 6);
+        if (lines.length) {
+          out.push({ ...base, type: "text", x: x + 10, y: y + 36, text: lines.join("\n"), fontSize: 12, fontFamily: 2, strokeColor: "#8e8d88", ...xf });
+        }
+        break;
+      }
       default:
         // unknown → a hairline frame so nothing silently vanishes
         out.push({ ...base, type: "rectangle", x, y, width: w, height: h, strokeColor: LINE, backgroundColor: "transparent", ...xf, ...sp });
@@ -187,16 +278,22 @@ export function flattenPathD(d: string): Array<[number, number]> {
   let cur: [number, number] = [0, 0];
   let start: [number, number] | null = null;
   const nums = (s: string) => (s.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number);
+  // A command with too few coordinates (truncated/malformed path from a PDF or
+  // paste) must be SKIPPED, not run through the maths — otherwise `undefined`
+  // operands yield NaN points, and a NaN point makes Excalidraw render nothing.
+  const enough = (n: number[], need: number) => n.length >= need && n.slice(0, need).every(Number.isFinite);
   while ((m = re.exec(d))) {
     const cmd = m[1].toUpperCase();
     const n = nums(m[2]);
-    if (cmd === "M") { cur = [n[0], n[1]]; start = cur; pts.push(cur); }
-    else if (cmd === "L") { cur = [n[0], n[1]]; pts.push(cur); }
+    if (cmd === "M") { if (!enough(n, 2)) continue; cur = [n[0], n[1]]; start = cur; pts.push(cur); }
+    else if (cmd === "L") { if (!enough(n, 2)) continue; cur = [n[0], n[1]]; pts.push(cur); }
     else if (cmd === "C") {
+      if (!enough(n, 6)) continue;
       const [x1, y1, x2, y2, x, y] = n;
       for (let t = 1; t <= 6; t++) pts.push(cubic(cur, [x1, y1], [x2, y2], [x, y], t / 6));
       cur = [x, y];
     } else if (cmd === "Q") {
+      if (!enough(n, 4)) continue;
       const [x1, y1, x, y] = n;
       for (let t = 1; t <= 5; t++) pts.push(quad(cur, [x1, y1], [x, y], t / 5));
       cur = [x, y];
