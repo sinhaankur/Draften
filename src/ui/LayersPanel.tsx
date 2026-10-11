@@ -54,8 +54,9 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
 
   useEffect(() => {
     if (!api) return;
-    let t = 0;
-    const tick = () => {
+    // Pull the current scene + selection into panel state. Cheap (identity-checked
+    // setState), so it's safe to call on every canvas change.
+    const sync = () => {
       try {
         const scene = api.getSceneElements() as unknown as El[];
         // top-level only: skip bound text labels (they show inside their shape)
@@ -65,10 +66,14 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
         const sel = new Set(Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]));
         setSelected((prev) => (sameSet(prev, sel) ? prev : sel));
       } catch { /* not ready */ }
-      t = window.setTimeout(tick, 300) as unknown as number;
     };
-    tick();
-    return () => window.clearTimeout(t);
+    sync(); // seed immediately on mount
+    // PUSH, not poll: Excalidraw fires onChange on every scene/selection edit, so
+    // the panel updates in the same frame (no 300ms lag/flicker). onChange returns
+    // an unsubscribe. A slow safety-net poll covers any change that doesn't emit.
+    const unsub = api.onChange?.(sync);
+    const safety = window.setInterval(sync, 1500);
+    return () => { try { unsub?.(); } catch { /* older api */ } window.clearInterval(safety); };
   }, [api]);
 
   // Dismiss the context menu on any outside click or Escape.
@@ -159,13 +164,16 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const x = existing.length ? maxX + 60 : 80;
     const y = 80;
     const sheetId = `ab-sheet-${Math.random().toString(36).slice(2, 8)}`;
+    const shadowId = `ab-shadow-${Math.random().toString(36).slice(2, 8)}`;
     // A REAL artboard: a soft shadow + a SOLID white sheet (fillStyle:solid, or it
     // renders hatched/transparent) + the frame container — so it actually shows as
-    // a white card, not an empty outline. The sheet is the frame's child.
+    // a white card, not an empty outline. BOTH the shadow and the sheet are the
+    // frame's children, so moving/deleting the frame carries them (atomic: no
+    // orphaned shadow left on the canvas).
     void drawSkeletonOnCanvas([
-      { type: "rectangle", name: "Shadow", x: x - 2, y: y + 6, width: w + 4, height: h + 2, roughness: 0, fillStyle: "solid", strokeColor: "transparent", backgroundColor: "#8a8a8a", opacity: 22, strokeWidth: 0, roundness: { type: 3 } },
+      { id: shadowId, type: "rectangle", name: "Shadow", x: x - 2, y: y + 6, width: w + 4, height: h + 2, roughness: 0, fillStyle: "solid", strokeColor: "transparent", backgroundColor: "#8a8a8a", opacity: 22, strokeWidth: 0, roundness: { type: 3 } },
       { id: sheetId, type: "rectangle", name: "Artboard", x, y, width: w, height: h, roughness: 0, fillStyle: "solid", strokeColor: "#e9e9e9", backgroundColor: "#ffffff", strokeWidth: 1 },
-      { type: "frame", name, x, y, width: w, height: h, children: [sheetId] },
+      { type: "frame", name, x, y, width: w, height: h, children: [shadowId, sheetId] },
     ]);
   };
   addArtboardRef.current = addArtboard; // keep the "A" shortcut pointing at the live fn
@@ -175,17 +183,17 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
     {/* Artboards — a distinct section (v2) with New-artboard presets */}
     <div style={{ padding: "0 4px 8px" }}>
         <div style={{ display: "flex", alignItems: "center", padding: "4px 8px", position: "relative" }}>
-          <span style={{ flex: 1, fontSize: 11.5, fontWeight: 500, color: "var(--text-3, #8e8d88)" }}>Artboards</span>
-          <button title="New artboard" aria-label="New artboard" onClick={() => setAddMenu((v) => !v)} className="row-icon-btn"
-            style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: "transparent", color: "var(--text-3, #8e8d88)", cursor: "pointer", display: "grid", placeItems: "center" }}>
+          <span style={{ flex: 1, fontSize: 11.5, fontWeight: 500, color: "var(--text-3, #8e8d88)" }}>Frames</span>
+          <button title="New frame" aria-label="New frame" onClick={() => setAddMenu((v) => !v)} className="row-icon-btn"
+            style={{ width: 28, height: 28, border: 0, borderRadius: "var(--r-ctl)", background: "transparent", color: "var(--text-3, #8e8d88)", cursor: "pointer", display: "grid", placeItems: "center" }}>
             <Plus size={14} />
           </button>
           {addMenu && (
-            <div style={{ position: "absolute", top: "100%", right: 6, zIndex: 50, width: 180, background: "var(--panel, #fbfbfa)", border: "1px solid var(--line, #e7e6e2)", borderRadius: 9, boxShadow: "0 8px 24px -8px rgba(0,0,0,.25)", padding: 4 }}>
-              <div style={{ padding: "4px 8px", fontSize: 10.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: "var(--text-3, #8e8d88)" }}>New artboard</div>
+            <div style={{ position: "absolute", top: "100%", right: "var(--s2)", zIndex: 50, width: 180, background: "var(--panel, #fbfbfa)", border: "1px solid var(--line, #e7e6e2)", borderRadius: "var(--r-card)", boxShadow: "var(--shadow-2)", padding: "var(--s2)" }}>
+              <div style={{ padding: "var(--s2) var(--s3)", fontSize: 10.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: "var(--text-3, #8e8d88)" }}>New frame</div>
               {ARTBOARD_PRESETS.map((pr) => (
                 <button key={pr.name} onClick={() => { addArtboard(pr.w, pr.h, pr.name); setAddMenu(false); }}
-                  style={{ display: "flex", justifyContent: "space-between", width: "100%", border: 0, background: "transparent", cursor: "pointer", padding: "6px 8px", borderRadius: 6, fontSize: 12.5, color: "var(--t1, #1d1d1b)" }}
+                  style={{ display: "flex", justifyContent: "space-between", width: "100%", border: 0, background: "transparent", cursor: "pointer", padding: "6px 8px", borderRadius: "var(--r-ctl)", fontSize: 12.5, color: "var(--t1, #1d1d1b)" }}
                   onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover, #f0efec)")}
                   onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
                   <span>{pr.name}</span>
@@ -195,7 +203,7 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
             </div>
           )}
         </div>
-        {frames.length === 0 && <div style={{ padding: "2px 8px", fontSize: 12, color: "var(--text-3, #8e8d88)" }}>No artboards — add one with +</div>}
+        {frames.length === 0 && <div style={{ padding: "2px 8px", fontSize: 12, color: "var(--text-3, #8e8d88)" }}>No frames — add one with +</div>}
         {frames.map((f) => {
           const on = selected.has(f.id);
           return (

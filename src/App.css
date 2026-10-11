@@ -57,7 +57,7 @@
 .rail-icon {
   width: 34px; height: 34px;
   display: grid; place-items: center;
-  border: 0; border-radius: 9px;
+  border: 0; border-radius: var(--r-ctl);
   background: transparent; color: var(--text-3, #8e8d88);
   cursor: pointer; transition: background .12s, color .12s;
 }
@@ -129,7 +129,7 @@
 .segmented {
   display: flex;
   background: var(--canvas);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   padding: 2px;
   height: 28px;
 }
@@ -162,7 +162,7 @@
   color: var(--text-2);
   background: var(--canvas);
   border: 0.5px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--r-ctl);
   cursor: pointer;
   transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
@@ -180,6 +180,17 @@
   justify-content: center;
   font-size: 15px;
 }
+/* the ⋯ "View" menu wears an accent dot when a mode inside it is armed
+   (annotation drop), so the active state stays visible with the menu closed */
+.tb-icon.armed { position: relative; color: var(--accent); }
+.tb-icon.armed::after {
+  content: ""; position: absolute; top: 3px; right: 3px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); border: 1.5px solid var(--raised);
+}
+/* overflow menu entrance (reduced-motion safe via the shared keyframe) */
+.tb-menu { animation: dft-pop-in 0.12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tb-menu { animation: none; } }
 .ai-btn {
   display: inline-flex;
   align-items: center;
@@ -188,7 +199,7 @@
   background: var(--accent);
   color: #fff;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--r-ctl);
   padding: 0 13px;
   font-size: 13px;
   font-weight: 590;
@@ -201,7 +212,7 @@
 /* Export — v2's solid primary action (the green 'build the app' button) */
 .export-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 28px;
-  background: var(--accent); color: #fff; border: none; border-radius: 8px;
+  background: var(--accent); color: #fff; border: none; border-radius: var(--r-ctl);
   padding: 0 14px; font-size: 13px; font-weight: 600; cursor: pointer;
   -webkit-app-region: no-drag; transition: background var(--t-fast);
 }
@@ -226,12 +237,15 @@
 }
 .left {
   width: var(--rail-left);
-  min-width: 220px;
+  /* floor matches the clamp() floor so the rail never collapses below usable */
+  min-width: 212px;
+  flex: none;
   border-right: 1px solid var(--border);
 }
 .right {
   width: var(--rail-right);
-  min-width: 260px;
+  min-width: 236px;
+  flex: none;
   border-left: 1px solid var(--border);
 }
 .stage {
@@ -613,8 +627,8 @@
   background: var(--raised);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-3);
   font-size: 12.5px;
   cursor: pointer;
 }
@@ -622,7 +636,7 @@
 .section-title .add {
   border: 0; background: transparent; color: var(--muted);
   cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 .section-title .add:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 
@@ -635,11 +649,30 @@
                     site's md: usage.
    ───────────────────────────────────────────────────────────────────────────── */
 
-/* Tablet-ish: narrow the rails so the canvas keeps room */
+/* Small laptop (≤1366px — 13"/14" MacBooks etc.): the fluid clamp already keeps
+   rails modest here, but tighten the floors so the canvas always wins the space. */
+@media (max-width: 1366px) {
+  :root { --rail-left: clamp(200px, 20vw, 248px); --rail-right: clamp(220px, 22vw, 272px); }
+  .left { min-width: 200px; }
+  .right { min-width: 220px; }
+}
+
+/* Tablet-ish (≤1100px): rails as narrow as they usefully go before drawer mode. */
 @media (max-width: 1100px) {
-  :root { --rail-left: 210px; --rail-right: 240px; }
+  :root { --rail-left: 200px; --rail-right: 220px; }
   .left { min-width: 180px; }
   .right { min-width: 200px; }
+}
+
+/* Large display (≥1800px): let the rails take their full width and keep the
+   canvas centred with comfortable gutters so content doesn't sprawl edge-to-edge
+   on a 27"/4K screen. The rails hit their clamp max; nudge it a little higher. */
+@media (min-width: 1800px) {
+  :root { --rail-left: clamp(300px, 18vw, 360px); --rail-right: clamp(340px, 20vw, 400px); }
+}
+/* Ultra-wide (≥2400px): cap how wide the rails get so they don't look cavernous. */
+@media (min-width: 2400px) {
+  :root { --rail-left: 360px; --rail-right: 400px; }
 }
 
 /* Below md (768px): collapse rails to the canvas + top bar. The panels become
@@ -647,8 +680,9 @@
 @media (max-width: 768px) {
   .left, .right {
     position: absolute;
-    top: 52px;
-    bottom: 24px;
+    /* align the drawer to the actual (mobile) top-bar height, not a hardcoded 52 */
+    top: 56px;
+    bottom: var(--status-h, 26px);
     z-index: 30;
     width: min(84vw, 320px);
     box-shadow: 0 12px 40px rgba(0,0,0,0.35);
@@ -671,7 +705,7 @@
   display: none;
   -webkit-app-region: no-drag;
   border: 0; background: transparent; color: var(--text);
-  cursor: pointer; font-size: 16px; padding: 6px 10px; border-radius: 8px;
+  cursor: pointer; font-size: 16px; padding: 6px 10px; border-radius: var(--r-ctl);
 }
 .rail-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 @media (max-width: 768px) { .rail-toggle { display: inline-flex; align-items: center; } }
@@ -679,7 +713,7 @@
 /* scrim behind an open drawer */
 .rail-scrim {
   display: none;
-  position: absolute; inset: 52px 0 24px 0; z-index: 25;
+  position: absolute; inset: 56px 0 var(--status-h, 26px) 0; z-index: 25;
   background: rgba(0,0,0,0.35);
 }
 @media (max-width: 768px) { .rail-scrim.show { display: block; } }
@@ -940,6 +974,12 @@ button[aria-disabled="true"] {
 }
 .dft-color-popover[data-entering] { animation: dft-pop-in 120ms ease; }
 @keyframes dft-pop-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* busy affordance — a gentle pulse so an in-progress action reads as working,
+   not frozen (import, generate). Respects reduced-motion. */
+@keyframes dft-busy-pulse { 50% { opacity: 0.5; } }
+button[aria-busy="true"] { animation: dft-busy-pulse 1s ease-in-out infinite; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"] { animation: none; } }
 
 .dft-color-dialog { outline: none; display: flex; flex-direction: column; gap: 8px; width: 196px; }
 .dft-color-area { width: 196px; height: 140px; border-radius: 8px; }

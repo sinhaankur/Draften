@@ -29,6 +29,7 @@ export interface SettingsValues {
   theme: "light" | "dark";
   dotGrid: boolean;
   snap: boolean;
+  spellcheck: boolean;
   aiProvider: string;
 }
 
@@ -184,6 +185,7 @@ function EditorSettings({ values, onChange }: { values: SettingsValues; onChange
     <Group title="Canvas" desc="Editing behaviour on the design canvas.">
       <Toggle label="Dot grid" checked={values.dotGrid} onChange={(v) => onChange({ dotGrid: v })} />
       <Toggle label="Snap to objects" checked={values.snap} onChange={(v) => onChange({ snap: v })} />
+      <Toggle label="Spellcheck & autocorrect" checked={values.spellcheck} onChange={(v) => onChange({ spellcheck: v })} />
     </Group>
   );
 }

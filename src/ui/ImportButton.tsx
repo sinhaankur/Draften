@@ -43,17 +43,20 @@ export function ImportButton() {
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setStatus("Reading…");
+    setBusy(true);
+    setStatus(`Reading ${file.name}…`);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const input = { bytes, filename: file.name };
       const importer = importers.pick(input);
       if (!importer) { setStatus(`No importer for "${file.name}". Supported: ${accept || "—"}.`); return; }
+      setStatus(`Importing ${file.name}…`);
       const { document, warnings } = await importer.import(input);
       await place(document, warnings, file.name);
     } catch (err) {
       setStatus(`Import failed: ${(err as Error).message}`);
     } finally {
+      setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   };
@@ -79,9 +82,10 @@ export function ImportButton() {
 
   return (
     <div className="import-wrap">
-      <button className="row small" onClick={() => inputRef.current?.click()}
+      <button className="row small" onClick={() => inputRef.current?.click()} disabled={busy}
+        aria-busy={busy}
         title="Import a design file — Sketch · PDF · Word. OmniGraffle via the desktop app.">
-        ⤓ Import file
+        {busy ? "⟳ Importing…" : "⤓ Import file"}
       </button>
       <button className="row small" onClick={() => setFigmaOpen((v) => !v)} title="Import a Figma file via link + token">
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>◆ Import from Figma</span>
@@ -97,14 +101,14 @@ export function ImportButton() {
             onPaste={(e) => { e.stopPropagation(); setFigToken(e.clipboardData.getData("text").trim()); e.preventDefault(); }}
             style={{ ...fieldStyle, marginTop: 6 }} />
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-            <button className="ai-btn" style={{ padding: "6px 12px" }} disabled={busy} onClick={onFigma}>{busy ? "Reading…" : "Import"}</button>
+            <button className="ai-btn" style={{ padding: "6px 12px" }} disabled={busy} aria-busy={busy} onClick={onFigma}>{busy ? "Reading…" : "Import"}</button>
             <a href="https://www.figma.com/developers/api#access-tokens" target="_blank" rel="noreferrer" style={{ fontSize: 11, color: "var(--accent, #3d6b5f)" }}>Get a token →</a>
           </div>
         </div>
       )}
 
       <input ref={inputRef} type="file" accept={accept} onChange={onFile} style={{ display: "none" }} />
-      {status && <div className="import-status muted small">{status}</div>}
+      {status && <div className="import-status muted small" role="status" aria-live="polite">{status}</div>}
     </div>
   );
 }

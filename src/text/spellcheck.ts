@@ -17,8 +17,10 @@ export interface TextEditConfig {
 
 export const defaultTextEditConfig: TextEditConfig = {
   spellCheck: true,
-  autoCorrect: "off", // designers usually want exact copy; suggestions, not edits
-  autoCapitalize: "off",
+  // On by default — "it should just work" like every modern editor. Autocorrect +
+  // sentence capitalization while typing; the native red squiggle catches the rest.
+  autoCorrect: "on",
+  autoCapitalize: "sentences",
   lang: typeof navigator !== "undefined" ? navigator.language : "en",
 };
 
@@ -30,6 +32,46 @@ export function textEditAttrs(cfg: TextEditConfig = defaultTextEditConfig): Reco
     autocapitalize: cfg.autoCapitalize,
     ...(cfg.lang ? { lang: cfg.lang } : {}),
   };
+}
+
+/** Apply the spellcheck/autocorrect attrs to one element (textarea/input/CE). */
+export function applyTextEditAttrs(el: HTMLElement, cfg: TextEditConfig = defaultTextEditConfig): void {
+  for (const [k, v] of Object.entries(textEditAttrs(cfg))) el.setAttribute(k, v);
+}
+
+/**
+ * Turn on native spellcheck + autocorrect for EVERY text surface, by default.
+ *
+ * Draften's own inputs can carry the attrs in JSX, but the canvas text editor is
+ * Excalidraw's — a `textarea.excalidraw-wysiwyg` it creates on the fly when you
+ * edit text. So we watch the DOM: whenever that editor (or any bare textarea/
+ * contentEditable without an explicit setting) appears, apply the attrs. Returns
+ * a stop() to disconnect the observer. Safe to call once at app start; no-op when
+ * there's no document (tests/SSR).
+ */
+export function enableSpellcheckEverywhere(cfg: TextEditConfig = defaultTextEditConfig): () => void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") return () => {};
+
+  const apply = (root: ParentNode) => {
+    const nodes = root.querySelectorAll<HTMLElement>(
+      "textarea.excalidraw-wysiwyg, .excalidraw-textEditorContainer textarea, textarea:not([spellcheck]), [contenteditable]:not([spellcheck])",
+    );
+    nodes.forEach((el) => applyTextEditAttrs(el, cfg));
+  };
+
+  apply(document);
+  const obs = new MutationObserver((records) => {
+    for (const r of records) {
+      r.addedNodes.forEach((n) => {
+        if (n instanceof HTMLElement) {
+          if (n.matches?.("textarea, [contenteditable]")) applyTextEditAttrs(n, cfg);
+          apply(n);
+        }
+      });
+    }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+  return () => obs.disconnect();
 }
 
 /** A proofreading suggestion for a text run. */

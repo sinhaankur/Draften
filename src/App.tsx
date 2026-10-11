@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   PanelLeft, PanelRight, GitBranch, LayoutTemplate, Puzzle,
   Moon, Sun, Sparkles, History, Package, Server, Maximize2, MessageSquarePlus,
+  MoreHorizontal, Check,
 } from "lucide-react";
 
 import { ExcalidrawCanvas, toElements } from "./canvas/ExcalidrawCanvas";
@@ -28,6 +29,12 @@ import { CodeView } from "./ui/CodeView";
 import { ConsoleView } from "./ui/ConsoleView";
 import { ReviewPanel } from "./ui/ReviewPanel";
 import { FileMenu } from "./ui/FileMenu";
+import { CommandPalette } from "./ui/CommandPalette";
+import type { Command } from "./ui/commands";
+import { useSceneSync } from "./ui/use-scene-sync";
+import { useSkills } from "./state/skills-store";
+import { SkillsPanel } from "./ui/SkillsPanel";
+import { enableSpellcheckEverywhere } from "./text/spellcheck";
 import { WelcomeScreen } from "./ui/WelcomeScreen";
 import { downloadProject } from "./export/project";
 import { PrototypePlay } from "./ui/PrototypePlay";
@@ -65,6 +72,14 @@ export function App() {
   const deleteBoard = useEditor((s) => s.deleteBoard);
   const contrastAudit = useA11y((s) => s.contrastAudit);
   const [editingBoard, setEditingBoard] = useState<string | null>(null);
+  // Two-click inline delete (replaces window.confirm): the first click arms the
+  // ×, a second within 3s commits — no jarring browser dialog.
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  // Top-bar "View" overflow menu — collects the secondary view actions (annotate,
+  // appearance, reset view) so the toolbar stays calm (one ⋯, not 3 icons).
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  // ⌘K command palette — every action, searchable, with its shortcut shown.
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const [view, setView] = useState<"Design" | "Split" | "Code" | "Console">("Design");
   const [dsTab, setDsTab] = useState<"Design" | "Styles" | "Prototype" | "Assistant" | "Review">("Design");
@@ -84,12 +99,16 @@ export function App() {
   const dismissWelcome = () => { setWelcome(false); try { localStorage.setItem("draften-welcomed", "1"); } catch { /* ignore */ } };
   const [dotGrid, setDotGrid] = useState(false); // off by default — Sketch has a clean canvas
   const [snap, setSnap] = useState(true);
+  // Spellcheck + autocorrect — ON by default ("it should just work"), persisted so
+  // a designer who turns it off (exact brand copy) keeps it off.
+  const [spellcheck, setSpellcheck] = useState(() => { try { return localStorage.getItem("draften-spellcheck") !== "0"; } catch { return true; } });
   const [aiProvider, setAiProvider] = useState(() => { try { return localStorage.getItem("draften-ai-provider") || "deterministic"; } catch { return "deterministic"; } });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const applySettings = (patch: Partial<SettingsValues>) => {
     if (patch.theme) { setTheme(patch.theme); try { localStorage.setItem("draften-theme", patch.theme); } catch { /* ok */ } }
     if (patch.dotGrid !== undefined) { setDotGrid(patch.dotGrid); excalidrawApi.current?.updateScene({ appState: { ...excalidrawApi.current.getAppState(), gridModeEnabled: patch.dotGrid } }); }
     if (patch.snap !== undefined) setSnap(patch.snap);
+    if (patch.spellcheck !== undefined) { setSpellcheck(patch.spellcheck); try { localStorage.setItem("draften-spellcheck", patch.spellcheck ? "1" : "0"); } catch { /* ok */ } }
     if (patch.aiProvider) { setAiProvider(patch.aiProvider); try { localStorage.setItem("draften-ai-provider", patch.aiProvider); } catch { /* ok */ } }
   };
   const [pasteNote, setPasteNote] = useState<string | null>(null);
@@ -103,9 +122,29 @@ export function App() {
     registerDesktopDrop((msg) => setPasteNote(msg), (over) => setDragOver(over)).then((u) => { unlisten = u; });
     return () => unlisten?.();
   }, []);
+  // Spellcheck + autocorrect on EVERY text surface, by default — including the
+  // canvas text editor Excalidraw creates on the fly (watched via a DOM observer).
+  // Respects the Settings toggle; off = stop the observer (existing fields keep
+  // whatever they had, new edits won't be auto-corrected).
+  useEffect(() => {
+    if (!spellcheck) return;
+    return enableSpellcheckEverywhere();
+  }, [spellcheck]);
+  // ⌘K / Ctrl-K opens the command palette from anywhere (not while typing in a
+  // field, so ⌘K in a text input still does nothing surprising).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // Responsive drawers (below md the rails slide over the canvas — Hick's Law).
   const [leftOpen, setLeftOpen] = useState(true); // layers/artboards visible on launch (Sketch/Figma always show it)
-  const [leftMode, setLeftMode] = useState<"layers" | "git" | "components" | "history">("layers");
+  const [leftMode, setLeftMode] = useState<"layers" | "git" | "components" | "history" | "skills">("layers");
   const [rightOpen, setRightOpen] = useState(true); // inspector visible on launch (Sketch/Figma do)
   const annDropping = useAnnotations((s) => s.dropping);
   const setAnnDropping = useAnnotations((s) => s.setDropping);
@@ -117,19 +156,14 @@ export function App() {
   // Is a layer selected? drives the Sketch-style right panel (inspector when
   // selected; page + design-system when not).
   const [hasSelection, setHasSelection] = useState(false);
-  useEffect(() => {
-    if (!canvasReady) return;
-    let t = 0;
-    const tick = () => {
-      try {
-        const api = excalidrawApi.current;
-        if (api) { const st = api.getAppState(); const n = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]).length; setHasSelection((v) => (v === n > 0 ? v : n > 0)); }
-      } catch { /* ignore */ }
-      t = window.setTimeout(tick, 300) as unknown as number;
-    };
-    tick();
-    return () => window.clearTimeout(t);
-  }, [canvasReady]);
+  // Selection drives the right panel (inspector vs. page/design-system). Pushed
+  // off Excalidraw's onChange so the panel swaps instantly on select/deselect.
+  useSceneSync(canvasReady ? excalidrawApi.current : null, () => {
+    try {
+      const api = excalidrawApi.current;
+      if (api) { const st = api.getAppState(); const n = Object.keys(st.selectedElementIds || {}).filter((k) => st.selectedElementIds[k]).length; setHasSelection((v) => (v === n > 0 ? v : n > 0)); }
+    } catch { /* ignore */ }
+  });
 
   // Per-page canvas scenes (Sketch-style): each Page has its OWN artboards/layers.
   // Switching pages saves the current scene and loads the target's. Keyed by board id.
@@ -216,6 +250,38 @@ export function App() {
   const library = byAtomicLevel(doc.designSystem.components);
   const hasComponents = doc.designSystem.components.length > 0;
   const activeBoard = doc.boards.find((b) => b.id === activeBoardId);
+
+  // ⌘K command list — assembled from the SAME handlers the UI uses, so the palette
+  // never drifts from what the buttons do. Canvas-dependent actions are `disabled`
+  // (greyed, still discoverable) until the canvas is ready. Order = author intent.
+  const commands: Command[] = [
+    // File
+    { id: "export", title: "Export runnable app", group: "File", icon: <Package size={15} />, keywords: "build zip download",
+      disabled: !canvasReady, run: () => { if (excalidrawApi.current) void downloadProject(excalidrawApi.current, doc.name); } },
+    // Insert
+    { id: "template", title: "Browse templates", group: "Insert", icon: <LayoutTemplate size={15} />, keywords: "starter gallery", run: () => setTemplatesOpen(true) },
+    { id: "import", title: "Import a file", group: "Insert", icon: <Package size={15} />, keywords: "sketch pdf word figma open", run: () => { setLeftMode("layers"); setLeftOpen(true); } },
+    { id: "annotate", title: annDropping ? "Stop annotating" : "Add annotation", group: "Insert", icon: <MessageSquarePlus size={15} />, keywords: "note comment pin", run: () => setAnnDropping(!annDropping) },
+    // View
+    { id: "view-design", title: "View: Design", group: "View", icon: <PanelLeft size={15} />, run: () => setView("Design") },
+    { id: "view-code", title: "View: Code", group: "View", icon: <PanelLeft size={15} />, keywords: "react html source", run: () => setView("Code") },
+    { id: "appearance", title: theme === "light" ? "Switch to dark appearance" : "Switch to light appearance", group: "View", icon: theme === "light" ? <Moon size={15} /> : <Sun size={15} />, keywords: "theme dark light mode",
+      run: () => setTheme((t) => { const next = t === "light" ? "dark" : "light"; try { localStorage.setItem("draften-theme", next); } catch { /* ok */ } return next; }) },
+    { id: "reset-view", title: "Reset view (fit to content)", group: "View", icon: <Maximize2 size={15} />, keywords: "zoom fit frame",
+      disabled: !canvasReady, run: () => { const api = excalidrawApi.current; if (api) { api.scrollToContent(api.getSceneElements(), { fitToContent: true, animate: true }); api.updateScene({ appState: { ...api.getAppState() } }); } } },
+    // Panels
+    { id: "components", title: "Open components", group: "Panels", icon: <LayoutTemplate size={15} />, keywords: "symbols library", run: () => { setLeftMode("components"); setLeftOpen(true); } },
+    { id: "skills", title: "Open skills", group: "Panels", icon: <Sparkles size={15} />, keywords: "skill capability md drop add", run: () => { setLeftMode("skills"); setLeftOpen(true); } },
+    { id: "assistant", title: "Open AI assistant", group: "Panels", icon: <Sparkles size={15} />, keywords: "ai generate chat", run: () => { setDsTab("Assistant"); setRightOpen(true); } },
+    { id: "git", title: "Open source control", group: "Panels", icon: <GitBranch size={15} />, keywords: "git github commit branch", run: () => { setLeftMode("git"); setLeftOpen(true); } },
+    { id: "history", title: "Open version history", group: "Panels", icon: <History size={15} />, keywords: "changelog undo", run: () => { setLeftMode("history"); setLeftOpen(true); } },
+    { id: "plugins", title: "Open plugins", group: "Panels", icon: <Puzzle size={15} />, run: () => setPluginsOpen(true) },
+    { id: "mcp", title: "Draften as an MCP server", group: "Panels", icon: <Server size={15} />, keywords: "model context protocol tools", run: () => setMcpOpen(true) },
+    { id: "settings", title: "Open settings", group: "Panels", icon: <Server size={15} />, keywords: "preferences", run: () => setSettingsOpen(true) },
+    // Pages
+    { id: "new-page", title: "New page", group: "Pages", icon: <PanelLeft size={15} />, keywords: "add board",
+      run: () => { addBoard("design"); queueMicrotask(() => { setLeftMode("layers"); setLeftOpen(true); setEditingBoard(useEditor.getState().activeBoardId); }); } },
+  ];
   // Brand-kit swatches: real generated palette when present, else theme tokens.
   const genColors = doc.designSystem.tokens.colors;
   const swatchColors = hasComponents
@@ -231,7 +297,16 @@ export function App() {
       onDrop={async (e) => {
         if (!e.dataTransfer?.files?.length) return;
         e.preventDefault(); setDragOver(false);
-        const file = Array.from(e.dataTransfer.files).find((f) => canImportFile(f.name)) ?? e.dataTransfer.files[0];
+        const files = Array.from(e.dataTransfer.files);
+        // A dropped .md is a SKILL (from Claude, Codex, anywhere) — register it so
+        // the app gains that capability, rather than trying to import it as a design.
+        const md = files.find((f) => /\.md$/i.test(f.name));
+        if (md) {
+          try { const name = useSkills.getState().addDropped(await md.text()); setPasteNote(`Added skill: ${name} ✓`); }
+          catch (err) { setPasteNote(`Couldn't add skill: ${(err as Error).message}`); }
+          return;
+        }
+        const file = files.find((f) => canImportFile(f.name)) ?? files[0];
         setPasteNote("Opening " + file.name + "…");
         try { setPasteNote(await importFile(file)); } catch (err) { setPasteNote("Couldn't open " + file.name + ": " + (err as Error).message); }
       }}>
@@ -261,7 +336,7 @@ export function App() {
       {dragOver && (
         <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(61,107,95,.12)", backdropFilter: "blur(2px)", display: "grid", placeItems: "center", pointerEvents: "none" }}>
           <div style={{ background: "var(--panel, #fbfbfa)", border: "2px dashed var(--accent, #3d6b5f)", borderRadius: 16, padding: "28px 40px", fontSize: 16, fontWeight: 600, color: "var(--accent, #3d6b5f)" }}>
-            Drop to open · PDF · Word · Sketch
+            Drop to open · PDF · Word · Sketch · <b>.md = add a skill</b>
           </div>
         </div>
       )}
@@ -306,29 +381,36 @@ export function App() {
 
         <div className="tb-sep" />
 
-        {/* trailing cluster: annotate · appearance · reset view · export · panel toggle */}
-        <button
-          className={`tb-btn tb-icon${annDropping ? " on" : ""}`}
-          onClick={() => setAnnDropping(!annDropping)}
-          title="Add a note (annotation pin) — click the canvas to place"
-          aria-label="Add annotation"
-          style={annDropping ? { background: "var(--accent-soft)", color: "var(--accent)" } : undefined}
-        >
-          <MessageSquarePlus size={15} />
-        </button>
-        <button
-          className="tb-btn tb-icon"
-          onClick={() => setTheme((t) => { const next = t === "light" ? "dark" : "light"; try { localStorage.setItem("draften-theme", next); } catch { /* ok */ } return next; })}
-          title="Toggle appearance"
-        >
-          {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
-        </button>
-        {/* Reset view — fit all content to the viewport */}
-        <button className="tb-btn tb-icon" title="Reset view (fit to content)"
-          onClick={() => { const api = excalidrawApi.current; if (api) { api.scrollToContent(api.getSceneElements(), { fitToContent: true, animate: true }); api.updateScene({ appState: { ...api.getAppState() } }); } }}>
-          <Maximize2 size={15} />
-        </button>
-        {/* Export — build the runnable app (v2's green Export button) */}
+        {/* trailing cluster: a single "View" overflow (⋯) collects the secondary
+            actions (annotate · appearance · reset view) so the bar stays calm;
+            Export (primary) and the panel toggle stay standalone. */}
+        <div className="tb-overflow" style={{ position: "relative" }}>
+          <button
+            className={`tb-btn tb-icon${viewMenuOpen ? " on" : ""}${annDropping ? " armed" : ""}`}
+            onClick={() => setViewMenuOpen((v) => !v)}
+            title="View options"
+            aria-label="View options"
+            aria-haspopup="menu"
+            aria-expanded={viewMenuOpen}
+            style={viewMenuOpen ? { background: "var(--accent-soft)", color: "var(--accent)" } : undefined}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+          {viewMenuOpen && (
+            <>
+              <div onClick={() => setViewMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 90 }} />
+              <div role="menu" className="tb-menu" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 100, width: 220, background: "var(--panel, #fbfbfa)", border: "1px solid var(--line, var(--border))", borderRadius: 10, boxShadow: "0 12px 30px -8px rgba(0,0,0,.28)", padding: 5 }}>
+                <TbMenuItem icon={<MessageSquarePlus size={14} />} label="Add annotation" hint="Click the canvas to place" active={annDropping}
+                  onClick={() => { setAnnDropping(!annDropping); setViewMenuOpen(false); }} />
+                <TbMenuItem icon={theme === "light" ? <Moon size={14} /> : <Sun size={14} />} label={theme === "light" ? "Dark appearance" : "Light appearance"}
+                  onClick={() => { setTheme((t) => { const next = t === "light" ? "dark" : "light"; try { localStorage.setItem("draften-theme", next); } catch { /* ok */ } return next; }); setViewMenuOpen(false); }} />
+                <TbMenuItem icon={<Maximize2 size={14} />} label="Reset view" hint="Fit to content"
+                  onClick={() => { const api = excalidrawApi.current; if (api) { api.scrollToContent(api.getSceneElements(), { fitToContent: true, animate: true }); api.updateScene({ appState: { ...api.getAppState() } }); } setViewMenuOpen(false); }} />
+              </div>
+            </>
+          )}
+        </div>
+        {/* Export — the primary trailing action (v2's green 'build the app' button) */}
         <button className="export-btn" title="Export a runnable app (.zip)"
           onClick={() => { if (canvasReady && excalidrawApi.current) void downloadProject(excalidrawApi.current, doc.name); }}>
           <Package size={14} /> Export
@@ -353,14 +435,16 @@ export function App() {
       {settingsOpen && (
         <SettingsPanel
           onClose={() => setSettingsOpen(false)}
-          values={{ theme, dotGrid, snap, aiProvider }}
+          values={{ theme, dotGrid, snap, spellcheck, aiProvider }}
           onChange={applySettings}
         />
       )}
 
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
+
       <AnimatePresence>
         {pasteNote && (
-          <motion.div className="paste-toast" onClick={() => setPasteNote(null)} {...toastMotion}>
+          <motion.div className="paste-toast" role="status" aria-live="polite" onClick={() => setPasteNote(null)} {...toastMotion}>
             {pasteNote}
           </motion.div>
         )}
@@ -377,8 +461,9 @@ export function App() {
             history · plugins · assistant. Switches what the left panel shows. */}
         <nav className="icon-rail">
           {([
-            { id: "layers", icon: <PanelLeft size={18} />, title: "Artboards & layers", on: () => { setLeftMode("layers"); setLeftOpen(true); } },
+            { id: "layers", icon: <PanelLeft size={18} />, title: "Pages, frames & layers", on: () => { setLeftMode("layers"); setLeftOpen(true); } },
             { id: "components", icon: <LayoutTemplate size={18} />, title: "Components & templates", on: () => { setLeftMode("components"); setLeftOpen(true); } },
+            { id: "skills", icon: <Sparkles size={18} />, title: "Skills — drop a .md to add capabilities", on: () => { setLeftMode("skills"); setLeftOpen(true); } },
             { id: "git", icon: <GitBranch size={18} />, title: "Source control", on: () => { setLeftMode("git"); setLeftOpen(true); } },
             { id: "history", icon: <History size={18} />, title: "Version history", on: () => { setLeftMode("history"); setLeftOpen(true); } },
             { id: "plugins", icon: <Puzzle size={18} />, title: "Plugins", on: () => setPluginsOpen(true) },
@@ -402,12 +487,13 @@ export function App() {
           {/* header — serif title + mode toggle (Layers / Source control) */}
           <div style={{ height: 44, flex: "none", display: "flex", alignItems: "center", padding: "0 10px 0 16px", gap: 6 }}>
             <span style={{ flex: 1, fontFamily: "var(--font-serif)", fontSize: 16, fontWeight: 500 }}>
-              {leftMode === "layers" ? "Artboards & layers"
+              {leftMode === "layers" ? "Pages & layers"
                 : leftMode === "components" ? "Components"
+                : leftMode === "skills" ? "Skills"
                 : leftMode === "history" ? "Version history"
                 : "Source control"}
             </span>
-            <button title="Artboards & layers" onClick={() => setLeftMode("layers")}
+            <button title="Pages & layers" onClick={() => setLeftMode("layers")}
               style={{ width: 26, height: 26, border: 0, borderRadius: 7, background: leftMode === "layers" ? "var(--acc-soft)" : "transparent", color: leftMode === "layers" ? "var(--accent)" : "var(--text-3)", cursor: "pointer", display: "grid", placeItems: "center" }}>
               <PanelLeft size={15} />
             </button>
@@ -425,6 +511,8 @@ export function App() {
               onOpenTemplates={() => setTemplatesOpen(true)}
               onGenerate={() => { setDsTab("Assistant"); setRightOpen(true); }}
             />
+          ) : leftMode === "skills" ? (
+            <SkillsPanel />
           ) : leftMode === "history" ? (
             <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "4px 12px" }}>
               <p style={{ fontSize: 12.5, color: "var(--text-3)", lineHeight: 1.6 }}>
@@ -438,7 +526,12 @@ export function App() {
             <div style={{ padding: "0 8px 10px", display: "flex", flexDirection: "column", gap: 1 }}>
               <div style={{ display: "flex", alignItems: "center", padding: "4px 8px" }}>
                 <span style={{ flex: 1, fontSize: 11.5, fontWeight: 500, color: "var(--text-3)" }}>Pages</span>
-                <button title="Add a page" onClick={() => { const name = window.prompt("New page name", `Page ${doc.boards.length + 1}`); if (name !== null) addBoard("design", name); }}
+                <button title="Add a page" aria-label="Add a page" onClick={() => {
+                    // Add with a default name, then drop straight into inline rename —
+                    // no window.prompt. The store makes it active; we read its id back.
+                    addBoard("design");
+                    queueMicrotask(() => setEditingBoard(useEditor.getState().activeBoardId));
+                  }}
                   style={{ width: 20, height: 20, border: 0, borderRadius: 5, background: "transparent", color: "var(--text-3)", cursor: "pointer", display: "grid", placeItems: "center", fontSize: 14 }}>+</button>
               </div>
               {doc.boards.map((b) => (
@@ -461,8 +554,21 @@ export function App() {
                   )}
                   <span style={{ color: "var(--text-3)", fontSize: 11 }}>{b.children.length || ""}</span>
                   {doc.boards.length > 1 && (
-                    <button className="page-del" title="Delete page" onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete page "${b.name}"?`)) deleteBoard(b.id); }}
-                      style={{ border: 0, background: "transparent", color: "var(--text-3)", cursor: "pointer", fontSize: 14, lineHeight: 1, padding: 0, flex: "none" }}>×</button>
+                    <button className="page-del"
+                      title={confirmingDelete === b.id ? "Click again to delete" : "Delete page"}
+                      aria-label={confirmingDelete === b.id ? `Confirm delete ${b.name}` : `Delete ${b.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (confirmingDelete === b.id) { deleteBoard(b.id); setConfirmingDelete(null); return; }
+                        setConfirmingDelete(b.id);
+                        window.setTimeout(() => setConfirmingDelete((c) => (c === b.id ? null : c)), 3000);
+                      }}
+                      style={{ border: 0, background: confirmingDelete === b.id ? "var(--danger, #d0453b)" : "transparent",
+                        color: confirmingDelete === b.id ? "#fff" : "var(--text-3)", cursor: "pointer",
+                        fontSize: confirmingDelete === b.id ? 10 : 14, fontWeight: confirmingDelete === b.id ? 600 : 400,
+                        lineHeight: 1, padding: confirmingDelete === b.id ? "2px 5px" : 0, borderRadius: 4, flex: "none" }}>
+                      {confirmingDelete === b.id ? "Sure?" : "×"}
+                    </button>
                   )}
                 </div>
               ))}
@@ -651,6 +757,10 @@ export function App() {
         </a>
         <span>Drag from a port to connect · ⌥ drag duplicates</span>
         <div className="right">
+          <button className="status-toggle" title="Command palette — every action, searchable"
+            onClick={() => setPaletteOpen(true)}>
+            ⌘K
+          </button>
           <span>{isTauri() ? "Desktop" : "Web"}</span>
           <button className="status-toggle" title="Toggle the dot grid"
             onClick={() => { setDotGrid((v) => { const next = !v; excalidrawApi.current?.updateScene({ appState: { ...excalidrawApi.current.getAppState(), gridModeEnabled: next } }); return next; }); }}>
@@ -659,5 +769,27 @@ export function App() {
         </div>
       </footer>
     </div>
+  );
+}
+
+/** A row in the top-bar "View" overflow menu — icon · label · optional hint, with
+ *  a check when the action is a toggle that's currently on (e.g. annotate armed). */
+function TbMenuItem({ icon, label, hint, active, onClick }: {
+  icon: React.ReactNode; label: string; hint?: string; active?: boolean; onClick: () => void;
+}) {
+  return (
+    <button role="menuitem" onClick={onClick} className="tb-menu-item"
+      style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", border: 0, background: "transparent",
+        cursor: "pointer", padding: "8px 9px", borderRadius: 7, textAlign: "left",
+        color: active ? "var(--accent, #3d6b5f)" : "var(--t1, #1d1d1b)" }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover, #f0efec)")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+      <span style={{ display: "grid", placeItems: "center", color: active ? "var(--accent, #3d6b5f)" : "var(--text-3, #8e8d88)", flex: "none" }}>{icon}</span>
+      <span style={{ flex: 1, fontSize: 13, fontWeight: active ? 600 : 500 }}>
+        {label}
+        {hint && <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "var(--text-3, #8e8d88)" }}>{hint}</span>}
+      </span>
+      {active && <Check size={14} style={{ color: "var(--accent, #3d6b5f)", flex: "none" }} />}
+    </button>
   );
 }

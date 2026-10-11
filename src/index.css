@@ -103,8 +103,13 @@
   /* layout */
   --topbar-h: 48px;
   --status-h: 26px;
-  --rail-left: 260px;
-  --rail-right: 300px;
+  /* Fluid rails: scale smoothly with viewport width (clamp), so a 13" laptop
+     keeps a usable canvas and a large display uses the extra room — no abrupt
+     breakpoint jumps. ~22vw per rail between the min/max bounds.
+       left:  min 212px · ~22vw · max 300px
+       right: min 236px · ~24vw · max 340px */
+  --rail-left: clamp(212px, 22vw, 300px);
+  --rail-right: clamp(236px, 24vw, 340px);
 }
 
 [data-theme="dark"] {
