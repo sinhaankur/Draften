@@ -4,6 +4,8 @@ import "@excalidraw/excalidraw/index.css";
 import { useMemo } from "react";
 
 import { loadSaved, scheduleSave } from "../io/persist";
+import { useEditor } from "../state/store";
+import type { ExElement } from "./elements-to-nodes";
 
 /**
  * The Draften canvas — built on Excalidraw (MIT), not a hand-rolled 2D canvas.
@@ -20,6 +22,17 @@ import { loadSaved, scheduleSave } from "../io/persist";
  * Excalidraw *skeleton* and expanded with convertToExcalidrawElements (which fills
  * in the fractional index / binding internals correctly).
  */
+// Debounced scene→model reconciliation. Excalidraw's onChange fires on every
+// pointer move; reconciling on each would be wasteful, so coalesce to the trailing
+// edge. Module-scoped so the timer survives re-renders (like persist's scheduleSave).
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleSync(elements: readonly ExElement[]) {
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    try { useEditor.getState().syncFromScene(elements); } catch { /* model sync is best-effort; the canvas is still the live truth */ }
+  }, 700);
+}
+
 export function ExcalidrawCanvas({
   theme,
   onReady,
@@ -74,6 +87,10 @@ export function ExcalidrawCanvas({
         onChange={(elements, appState, files) => {
           // Auto-save (debounced) so closing the app never loses work.
           scheduleSave(() => ({ elements, appState: appState as unknown as Record<string, unknown>, files: files as unknown as Record<string, unknown> }));
+          // Reconcile the live scene back into the document model (debounced), so
+          // doc.nodes reflects your canvas edits — not just the last import/AI load.
+          // Export, code-view, MCP and git read doc.nodes; this stops them drifting.
+          scheduleSync(elements as unknown as readonly ExElement[]);
         }}
         theme={theme === "dark" ? "dark" : "light"}
         UIOptions={{

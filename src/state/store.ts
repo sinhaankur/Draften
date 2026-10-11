@@ -13,6 +13,7 @@ import { create } from "zustand";
 
 import { createEmptyDocument, type DraftenDocument } from "../model/document";
 import type { DesignSystem } from "../model/design-system";
+import { reconcileScene, type ExElement } from "../canvas/elements-to-nodes";
 
 interface EditorState {
   doc: DraftenDocument;
@@ -25,6 +26,14 @@ interface EditorState {
   setActiveBoard: (id: string) => void;
   /** Replace the whole document (importers load a foreign file into here). */
   loadDocument: (doc: DraftenDocument) => void;
+  /**
+   * Reconcile the live Excalidraw scene back INTO the document model. The canvas
+   * is the live truth while you edit; this closes the loop so doc.nodes reflects
+   * your edits (not just what an importer/AI last loaded). Export, code-view, MCP
+   * and git all read doc.nodes, so without this they go stale. Called (debounced)
+   * from the canvas onChange. See [[canvas-model-boundary]].
+   */
+  syncFromScene: (elements: readonly ExElement[]) => void;
   /** Replace the design system (the ✦ AI generator loads its result here). */
   setDesignSystem: (ds: DesignSystem) => void;
   /** Rename the document. */
@@ -50,6 +59,9 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   loadDocument: (doc) =>
     set({ doc, activeBoardId: doc.boards[0]?.id ?? "" }),
+
+  syncFromScene: (elements) =>
+    set((s) => ({ doc: reconcileScene(s.doc, elements) })),
 
   setDesignSystem: (ds) =>
     set((s) => ({
