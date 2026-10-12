@@ -34,6 +34,7 @@ import type { Command } from "./ui/commands";
 import { useSceneSync } from "./ui/use-scene-sync";
 import { useSkills } from "./state/skills-store";
 import { SkillsPanel } from "./ui/SkillsPanel";
+import { FindBar } from "./ui/FindBar";
 import { enableSpellcheckEverywhere } from "./text/spellcheck";
 import { WelcomeScreen } from "./ui/WelcomeScreen";
 import { downloadProject } from "./export/project";
@@ -80,6 +81,8 @@ export function App() {
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   // ⌘K command palette — every action, searchable, with its shortcut shown.
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // ⌘F find & replace across the canvas text.
+  const [findOpen, setFindOpen] = useState(false);
 
   const [view, setView] = useState<"Design" | "Split" | "Code" | "Console">("Design");
   const [dsTab, setDsTab] = useState<"Design" | "Styles" | "Prototype" | "Assistant" | "Review">("Design");
@@ -137,6 +140,14 @@ export function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      }
+      // ⌘F / Ctrl-F opens find & replace (unless typing in a field, where the
+      // browser's own find-in-field should win).
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        const t = document.activeElement;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || (t as HTMLElement).isContentEditable)) return;
+        e.preventDefault();
+        setFindOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -262,6 +273,7 @@ export function App() {
     { id: "template", title: "Browse templates", group: "Insert", icon: <LayoutTemplate size={15} />, keywords: "starter gallery", run: () => setTemplatesOpen(true) },
     { id: "import", title: "Import a file", group: "Insert", icon: <Package size={15} />, keywords: "sketch pdf word figma open", run: () => { setLeftMode("layers"); setLeftOpen(true); } },
     { id: "annotate", title: annDropping ? "Stop annotating" : "Add annotation", group: "Insert", icon: <MessageSquarePlus size={15} />, keywords: "note comment pin", run: () => setAnnDropping(!annDropping) },
+    { id: "find", title: "Find & replace", group: "Edit", icon: <PanelLeft size={15} />, shortcut: "⌘F", keywords: "search text replace", run: () => setFindOpen(true) },
     // View
     { id: "view-design", title: "View: Design", group: "View", icon: <PanelLeft size={15} />, run: () => setView("Design") },
     { id: "view-code", title: "View: Code", group: "View", icon: <PanelLeft size={15} />, keywords: "react html source", run: () => setView("Code") },
@@ -441,6 +453,8 @@ export function App() {
       )}
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
+
+      {findOpen && <FindBar api={canvasReady ? excalidrawApi.current : null} onClose={() => setFindOpen(false)} />}
 
       <AnimatePresence>
         {pasteNote && (
