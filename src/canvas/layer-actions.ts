@@ -50,6 +50,17 @@ export function fixContrast(api: ExcalidrawImperativeAPI, flag: ContrastFlag): s
   return next;
 }
 
+/** Apply a design-lint fix patch to one element (move/resize/recolor/retext). */
+export function applyLintFix(api: ExcalidrawImperativeAPI, id: string, patch: Record<string, unknown>): void {
+  const els = api.getSceneElements().map((e) => {
+    if (e.id !== id) return e;
+    // bound-text edits ride on the container's label in Excalidraw; a plain text
+    // element takes `text` directly. Width/height/x/y/colors apply as-is.
+    return { ...e, ...patch };
+  });
+  commit(api, els);
+}
+
 /** Lock / unlock — a locked layer can't be selected or moved on the canvas. */
 export function setLocked(api: ExcalidrawImperativeAPI, id: string, locked: boolean) {
   const els = api.getSceneElements().map((e) => (e.id === id ? { ...e, locked } : e));

@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { MapPin, Plus, Trash2, Contrast, Wand2 } from "lucide-react";
+import { MapPin, Plus, Trash2, Contrast, Wand2, CheckCircle2 } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useChangelog } from "../state/changelog";
 import { useAnnotations } from "../state/annotations-store";
 import { useA11y } from "../state/a11y";
 import { auditContrast, type AuditEl, type ContrastFlag } from "../canvas/contrast-audit";
-import { selectAndReveal, fixContrast } from "../canvas/layer-actions";
+import { selectAndReveal, fixContrast, applyLintFix } from "../canvas/layer-actions";
+import { designLint, lintSummary, type LintEl, type LintIssue } from "../canvas/design-lint";
+import { useEditor } from "../state/store";
 import { useSceneSync } from "./use-scene-sync";
 
 /**
@@ -63,6 +65,8 @@ export function ReviewPanel({ boardName, api }: { boardName: string; api?: Excal
       <AnnotationsList />
 
       <A11yAudit api={api} />
+
+      <DesignLintAudit api={api} />
 
       <div>
         <div style={{ fontSize: 13, fontWeight: 600 }}>{boardName}</div>
@@ -170,6 +174,83 @@ function AnnotationsList() {
       )}
     </div>
   );
+}
+
+/* Design lint — the 7 "pro" checks from the @draften/ui spec (spelling, clipped
+   text, outside-artboard, unstyled color, small hit target, off-grid — plus the
+   contrast one the A11y section owns). Each issue has a one-click fix. Live off the
+   scene. This is the quality signal a serious design tool shows. */
+function DesignLintAudit({ api }: { api?: ExcalidrawImperativeAPI | null }) {
+  const [issues, setIssues] = useState<LintIssue[]>([]);
+  // color tokens from the document's design system → the "unstyled color" check
+  const tokens = useEditor((s) => s.doc.designSystem?.tokens?.colors ?? {});
+  const styleColors = Object.values(tokens).filter((v): v is string => typeof v === "string");
+
+  useSceneSync(api ?? null, () => {
+    try {
+      const els = api!.getSceneElements() as unknown as LintEl[];
+      // the contrast check is already owned by the A11y section above — drop it here
+      const next = designLint(els, styleColors).filter((i) => i.kind !== "Low contrast");
+      setIssues((prev) => (sameIssues(prev, next) ? prev : next));
+    } catch { /* scene not ready */ }
+  }, { safetyMs: 2000 });
+
+  const s = lintSummary(issues);
+  const apply = (i: LintIssue) => { if (api) { applyLintFix(api, i.id, i.fix() as Record<string, unknown>); } };
+  const fixAll = () => { if (!api) return; for (const i of issues) applyLintFix(api, i.id, i.fix() as Record<string, unknown>); };
+
+  const dot = (sev: LintIssue["severity"]) => sev === "error" ? "#b23b3b" : sev === "warning" ? "#c9930a" : "#8e8d88";
+
+  return (
+    <div style={{ border: "1px solid var(--line, #e7e6e2)", borderRadius: "var(--r-card)", padding: "var(--s3)", background: "var(--surf,#fff)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--s2)", marginBottom: "var(--s2)" }}>
+        <CheckCircle2 size={14} style={{ color: "var(--accent,#3d6b5f)" }} />
+        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Design checks</span>
+        <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999,
+          background: issues.length ? "rgba(201,147,10,.14)" : "rgba(31,122,77,.12)",
+          color: issues.length ? "#8a6500" : "#1f7a4d" }}>
+          {issues.length ? `${issues.length} to review` : "✓ All clear"}
+        </span>
+      </div>
+
+      {issues.length === 0 ? (
+        <p style={{ fontSize: 11.5, color: "var(--text-3,#8e8d88)", margin: 0, lineHeight: 1.5 }}>
+          No clipped text, off-grid layers, tiny tap targets or unstyled colors. New issues show here with a one-click fix.
+        </p>
+      ) : (
+        <>
+          <button onClick={fixAll} disabled={!api}
+            title="Apply every suggested fix"
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", marginBottom: "var(--s2)", border: 0, borderRadius: "var(--r-ctl)", padding: "7px", fontSize: 12.5, fontWeight: 600, cursor: api ? "pointer" : "not-allowed", background: "var(--accent,#3d6b5f)", color: "#fff" }}>
+            <Wand2 size={14} /> Fix all ({issues.length}) · {s.error}E {s.warning}W {s.note}N
+          </button>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--s1)" }}>
+            {issues.map((i, idx) => (
+              <div key={`${i.id}-${i.kind}-${idx}`} style={{ display: "flex", alignItems: "center", gap: "var(--s2)", border: "1px solid var(--line,#e7e6e2)", borderRadius: "var(--r-ctl)", padding: "4px 6px" }}>
+                <button onClick={() => api && selectAndReveal(api, i.id)} title="Select on canvas"
+                  style={{ display: "flex", alignItems: "center", gap: 7, flex: 1, minWidth: 0, textAlign: "left", border: 0, background: "transparent", cursor: "pointer", padding: "2px" }}>
+                  <span style={{ flex: "none", width: 7, height: 7, borderRadius: "50%", background: dot(i.severity) }} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 12, color: "var(--t1,#1d1d1b)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.kind} · {i.layer}</span>
+                    <span style={{ display: "block", fontSize: 10.5, color: "var(--text-3,#8e8d88)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.message}</span>
+                  </span>
+                </button>
+                <button onClick={() => apply(i)} title={i.fixLabel}
+                  style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 4, border: "1px solid var(--accent,#3d6b5f)", borderRadius: "var(--r-ctl)", padding: "3px 7px", fontSize: 11, fontWeight: 600, cursor: "pointer", background: "transparent", color: "var(--accent,#3d6b5f)" }}>
+                  <Wand2 size={11} /> Fix
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Shallow identity check so the lint list doesn't re-render on every scene tick. */
+function sameIssues(a: LintIssue[], b: LintIssue[]): boolean {
+  return a.length === b.length && a.every((x, i) => x.id === b[i]?.id && x.kind === b[i]?.kind && x.message === b[i]?.message);
 }
 
 /* Accessibility audit — a live WCAG contrast check.
