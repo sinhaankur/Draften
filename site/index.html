@@ -226,13 +226,13 @@
     <a class="brand" href="/Draften/" aria-label="Draften home">
       <img class="mk" src="./logo.svg" alt="" width="28" height="28" />
       <span>Draften</span>
-      <span class="ver">v1.0.00</span>
+      <span class="ver">v1.0.0</span>
     </a>
     <nav class="nav-links" aria-label="Primary">
+      <a href="#pillars">Why Draften</a>
       <a href="#design">Features</a>
-      <a href="#surfaces">Surfaces</a>
       <a href="#git">Git-backed</a>
-      <a href="#compare">Compare</a>
+      <a href="#community">Open source</a>
       <a href="./docs/">Docs</a>
     </nav>
     <span class="nav-sp"></span>
@@ -293,6 +293,32 @@
           <div class="f"><span>#3D6B5F</span><span>100%</span></div>
           <div class="sec">Effects</div>
           <div class="f"><span>Shadow</span><span>Y 8</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TWO PILLARS (the signature lead, per the design spec) ── -->
+  <section id="pillars">
+    <div class="wrap">
+      <div class="feat-head">
+        <p class="eyebrow">What paid design tools charge for, free</p>
+        <h2>Two things Draften does that others don't.</h2>
+      </div>
+      <div class="cols">
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><circle cx="18" cy="6" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></div>
+          <h3>Git-native · every change is a commit you can read</h3>
+          <p>Files are plain JSON in your repo. The change list names layers, not lines. Visual diffs,
+            pull requests with comments pinned to layers, and a merge that resolves property by property.
+            Works with GitHub, GitLab, Bitbucket, Gitea or any git URL.</p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg></div>
+          <h3>A private assistant that never leaves your Mac</h3>
+          <p>Connect LM Studio, Ollama, llama.cpp or any OpenAI-compatible server. The assistant sees your
+            selection, proposes edits, and every applied edit lands in the change log so you can review or
+            undo it. Cloud models are optional and can be blocked per project.</p>
         </div>
       </div>
     </div>
@@ -459,6 +485,44 @@
         <a class="dl" data-os="linux" href="https://github.com/sinhaankur/Draften/releases"><span class="os">🐧</span><span><b>Linux</b><small>AppImage · .deb · .rpm</small></span></a>
         <a class="dl" data-os="src" href="https://github.com/sinhaankur/Draften"><span class="os">⌨️</span><span><b>Build from source</b><small>Clone · pnpm · Rust toolchain</small></span></a>
       </div>
+    </div>
+  </section>
+
+  <!-- ── BUILT IN THE OPEN (OSS scaffolding, per the design spec) ── -->
+  <section id="community">
+    <div class="wrap">
+      <div class="feat-head">
+        <p class="eyebrow">Built in the open · shaped by the people who use it</p>
+        <h2>An open-source project, run like one.</h2>
+        <p class="sub">Found a bug or missing a feature? Report it from inside the app with one click, or on
+          GitHub. Every issue is public, labeled and answered — and we plan each release from what you ask for.</p>
+      </div>
+      <div class="cols">
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></div>
+          <h3>Report an issue</h3>
+          <p>Issues live on GitHub so everyone can see them. In the app, <code>Help › Report an issue</code>
+            opens a ready-to-submit issue with diagnostics attached.</p>
+          <p style="margin-top:12px"><a class="btn ghost" href="https://github.com/sinhaankur/Draften/issues/new">Open an issue →</a></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg></div>
+          <h3>Most requested</h3>
+          <p>Vote with a thumbs-up on the GitHub issue. We plan each release from this list — the features
+            people actually want, shipped in the open.</p>
+          <p style="margin-top:12px"><a class="btn ghost" href="https://github.com/sinhaankur/Draften/issues?q=is%3Aissue+is%3Aopen+sort%3Areactions-%2B1-desc">See the list →</a></p>
+        </div>
+        <div class="card">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></div>
+          <h3>Support the project</h3>
+          <p>Draften is free for everyone and always will be. Donations pay for code-signing, the live-session
+            relay and time spent on issues.</p>
+          <p style="margin-top:12px"><a class="btn ghost" href="https://github.com/sponsors/sinhaankur">GitHub Sponsors</a> <a class="btn ghost" href="https://github.com/sinhaankur/Draften">Star on GitHub</a></p>
+        </div>
+      </div>
+      <p class="sysnote" style="margin-top:20px">Every release, in plain language — the full
+        <a href="https://github.com/sinhaankur/Draften/releases">changelog on GitHub Releases</a>.
+        Verify your download: <code>shasum -a 256 ~/Downloads/Draften-1.0.0-arm64.dmg</code></p>
     </div>
   </section>
 </main>
