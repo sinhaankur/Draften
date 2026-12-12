@@ -90,7 +90,14 @@ export function App() {
   // Spectrum mode — the single canvas, with precision dialed up left→right. The
   // selection, undo stack and zoom carry over between modes; only the available
   // tools and panels change. CAD is the precision end (dimensions + constraints).
-  const [mode, setMode] = useState<"Diagram" | "Ideate" | "UX" | "UI" | "System" | "CAD">("UI");
+  const [mode, setMode] = useState<"Diagram" | "Ideate" | "UX" | "UI" | "System" | "CAD">(() => {
+    try {
+      const m = new URLSearchParams(location.search).get("mode");
+      const all = ["Diagram", "Ideate", "UX", "UI", "System", "CAD"] as const;
+      if (m && (all as readonly string[]).includes(m)) return m as typeof all[number];
+    } catch { /* ignore */ }
+    return "UI";
+  });
   const [dsTab, setDsTab] = useState<"Design" | "Styles" | "Prototype" | "Assistant" | "Review">("Design");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return (localStorage.getItem("draften-theme") as "light" | "dark") || "dark"; } catch { return "dark"; }
@@ -681,7 +688,7 @@ export function App() {
                + styles live in their own "Styles" tab now. */
             <>
               <div className="pane-body">
-                <InspectPanel api={canvasReady ? excalidrawApi.current : null} />
+                <InspectPanel api={canvasReady ? excalidrawApi.current : null} cad={mode === "CAD"} />
                 <AlignBar api={canvasReady ? excalidrawApi.current : null} />
                 <BooleanBar api={canvasReady ? excalidrawApi.current : null} />
 

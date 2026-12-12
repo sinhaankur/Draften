@@ -16,6 +16,8 @@ import { makeMotionMeta } from "../canvas/motion";
 import type { Clip } from "../anim/clip";
 import { toCss, toFramer, toLottieString } from "../anim/export";
 import { TimelineEditor } from "./TimelineEditor";
+import { ConstraintsPanel } from "./ConstraintsPanel";
+import { deriveSketch } from "../cad/sketch";
 
 /**
  * InspectPanel — the real properties inspector.
@@ -28,7 +30,7 @@ import { TimelineEditor } from "./TimelineEditor";
  * Multi-select shows a count + the shared basics; no selection shows guidance.
  */
 
-type Props = { api: ExcalidrawImperativeAPI | null };
+type Props = { api: ExcalidrawImperativeAPI | null; cad?: boolean };
 
 // The slice of an Excalidraw element we read/write. Excalidraw's element type is
 // a big union; we only touch these well-known fields.
@@ -50,7 +52,7 @@ type El = {
 
 const BLEND_MODES: BlendMode[] = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "soft-light", "hard-light", "difference", "exclusion", "color", "luminosity"];
 
-export function InspectPanel({ api }: Props) {
+export function InspectPanel({ api, cad }: Props) {
   const [sel, setSel] = useState<El[]>([]);
   const [, force] = useState(0);
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -163,6 +165,17 @@ export function InspectPanel({ api }: Props) {
           {el.id.slice(0, 6)}
         </span>
       </div>
+
+      {/* CAD mode — the precision section: derive a constraint sketch from the
+          selected shape and show its live solve status + constraint list. */}
+      {cad && (() => {
+        const sketch = deriveSketch(el as unknown as Parameters<typeof deriveSketch>[0]);
+        return (
+          <div style={{ marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid var(--df-hairline)" }}>
+            <ConstraintsPanel points={sketch.points} constraints={sketch.constraints} />
+          </div>
+        );
+      })()}
 
       {/* Animation (Lottie / After Effects) — only for a placed animation node */}
       {lottie && (
