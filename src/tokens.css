@@ -1,0 +1,262 @@
+/* tokens.css — Draften design language v0.1
+   Dark-first. Light is a true override. */
+
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces · neutral, low chroma */
+  --df-surface-app:     #0E0E11; /* window, rails */
+  --df-surface-panel:   #151519; /* panels, bar  */
+  --df-surface-raised:  #1C1C21; /* fields, hover */
+  --df-surface-overlay: #24242A; /* menus        */
+  --df-hairline:        #2C2C33; /* 1px dividers */
+  --df-hairline-strong: #3A3A43;
+  --df-canvas:          #1A1A1E; /* page-grey    */
+  --df-canvas-grid:     #2A2A31;
+
+  /* Text */
+  --df-text-primary:    #ECECEF;
+  --df-text-secondary:  #A6A6B0;
+  --df-text-tertiary:   #8A8A94;
+  --df-text-disabled:   #55555E;
+
+  /* Accent · selection, active tool, primary */
+  --df-accent:          #7048E8;
+  --df-accent-strong:   #5B34D6;
+  --df-accent-hover:    #7C57EE;
+  --df-accent-gradient: linear-gradient(135deg,
+                          #7048E8, #5B34D6);
+  --df-accent-soft:     rgba(112, 72, 232, .18);
+  --df-accent-text:     #B4A1FF;
+  --df-on-accent:       #FFFFFF;
+  --df-selection-halo:  rgba(0, 0, 0, .65);
+  --df-focus-ring:      0 0 0 2px var(--df-surface-panel),
+                        0 0 0 4px var(--df-accent);
+
+  /* Status · state only, never decoration */
+  --df-danger:          #F2555A; /* over-constr. */
+  --df-warning:         #E5A23A; /* conflict     */
+  --df-success:         #3FB97F; /* solved       */
+
+  /* Type */
+  --df-font-sans: "Geist", ui-sans-serif, system-ui;
+  --df-font-mono: "Geist Mono", ui-monospace, monospace;
+  --df-text-11: 11px;  --df-leading-11: 16px;
+  --df-text-12: 12px;  --df-leading-12: 16px;
+  --df-text-13: 13px;  --df-leading-13: 20px;
+  --df-text-14: 14px;  --df-leading-14: 20px;
+  --df-text-16: 16px;  --df-leading-16: 24px;
+  --df-text-20: 20px;  --df-leading-20: 28px;
+  --df-text-28: 28px;  --df-leading-28: 36px;
+
+  /* Space · 4/8 grid */
+  --df-space-1: 4px;   --df-space-2: 8px;
+  --df-space-3: 12px;  --df-space-4: 16px;
+  --df-space-5: 20px;  --df-space-6: 24px;
+  --df-space-8: 32px;  --df-space-10: 40px;
+  --df-space-12: 48px;
+
+  /* Controls & chrome */
+  --df-control-sm: 24px;
+  --df-control-md: 28px; /* default */
+  --df-control-lg: 32px;
+  --df-topbar-h: 44px;   --df-rail-w: 44px;
+  --df-status-h: 24px;   --df-panel-w: 240px;
+  --df-inspector-w: 264px;
+
+  /* Radius */
+  --df-radius-xs: 3px;   --df-radius-sm: 4px;
+  --df-radius-md: 6px;   --df-radius-lg: 8px;
+  --df-radius-xl: 12px;  --df-radius-pill: 999px;
+
+  /* Elevation · hairline first, shadow second */
+  --df-elev-1: 0 1px 2px rgba(0, 0, 0, .32);
+  --df-elev-2: 0 0 0 1px var(--df-hairline),
+               0 6px 16px rgba(0, 0, 0, .36);
+  --df-elev-3: 0 0 0 1px var(--df-hairline-strong),
+               0 16px 40px rgba(0, 0, 0, .5);
+
+  /* Motion */
+  --df-dur-fast: 90ms;
+  --df-dur-base: 140ms;
+  --df-dur-slow: 220ms;
+  --df-ease: cubic-bezier(.2, 0, 0, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --df-surface-app:     #F3F3F5;
+  --df-surface-panel:   #FFFFFF;
+  --df-surface-raised:  #F7F7F9;
+  --df-surface-overlay: #FFFFFF;
+  --df-hairline:        #E3E3E8;
+  --df-hairline-strong: #CFCFD6;
+  --df-canvas:          #ECECEF;
+  --df-canvas-grid:     #D6D6DC;
+  --df-text-primary:    #17171C;
+  --df-text-secondary:  #52525B;
+  --df-text-tertiary:   #6B6B76;
+  --df-text-disabled:   #A8A8B1;
+  --df-accent-soft:     rgba(112, 72, 232, .12);
+  --df-accent-text:     #5B34D6;
+  --df-selection-halo:  rgba(255, 255, 255, .9);
+  --df-danger:          #D93036;
+  --df-warning:         #9A5C00;
+  --df-success:         #177A4C;
+  /* re-declared: they read light surfaces */
+  --df-focus-ring:      0 0 0 2px var(--df-surface-panel),
+                        0 0 0 4px var(--df-accent);
+  --df-elev-1: 0 1px 2px rgba(16, 16, 24, .08);
+  --df-elev-2: 0 0 0 1px var(--df-hairline),
+               0 6px 16px rgba(16, 16, 24, .08);
+  --df-elev-3: 0 0 0 1px var(--df-hairline),
+               0 16px 40px rgba(16, 16, 24, .14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root, [data-theme] {
+    --df-dur-fast: 0ms;
+    --df-dur-base: 0ms;
+    --df-dur-slow: 0ms;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root, [data-theme="dark"] {
+    --df-hairline:        #4A4A55;
+    --df-hairline-strong: #6A6A76;
+    --df-text-secondary:  #C8C8D0;
+    --df-text-tertiary:   #B0B0BA;
+  }
+  [data-theme="light"] {
+    --df-hairline:        #9A9AA6;
+    --df-hairline-strong: #6E6E7A;
+    --df-text-secondary:  #2E2E36;
+    --df-text-tertiary:   #45454F;
+  }
+}
+
+@media (forced-colors: active) {
+  /* box-shadow is dropped: fall back to outline */
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   BRIDGE — legacy variable names → the --df-* system.
+   The app's 45 panels were written against the older token names (--accent,
+   --text-3, --line, --surf, --t1 …). Rather than rewrite every component, we
+   alias those names onto the new Draften design-language tokens here, so the
+   whole app adopts the violet / neutral / dark-first system in one place.
+   New code should use --df-* directly; these aliases keep the old code correct.
+   ─────────────────────────────────────────────────────────────────────────── */
+:root, [data-theme="dark"], [data-theme="light"] {
+  /* surfaces */
+  --bg:            var(--df-surface-app);
+  --panel:         var(--df-surface-panel);
+  --raised:        var(--df-surface-raised);
+  --surf:          var(--df-surface-overlay);
+  --overlay:       var(--df-surface-overlay);
+  --canvas:        var(--df-canvas);
+  --canvas-bg:     var(--df-canvas);
+  --border:        var(--df-hairline);
+  --line:          var(--df-hairline);
+  --line2:         var(--df-hairline-strong);
+  --border-strong: var(--df-hairline-strong);
+
+  /* text tiers */
+  --text:   var(--df-text-primary);
+  --text-1: var(--df-text-primary);
+  --t1:     var(--df-text-primary);
+  --text-2: var(--df-text-secondary);
+  --t2:     var(--df-text-secondary);
+  --text-3: var(--df-text-tertiary);
+  --t3:     var(--df-text-tertiary);
+  --muted:  var(--df-text-tertiary);
+
+  /* accent — now violet, the single brand color */
+  --accent:       var(--df-accent);
+  --acc:          var(--df-accent);
+  --accent-hover: var(--df-accent-hover);
+  --acc-h:        var(--df-accent-hover);
+  --accent-down:  var(--df-accent-strong);
+  --accent-text:  var(--df-accent-text);
+  --accent-soft:  var(--df-accent-soft);
+  --acc-soft:     var(--df-accent-soft);
+  --on-acc:       var(--df-on-accent);
+  --on-accent:    var(--df-on-accent);
+  --selection:    var(--df-accent-soft);
+  --hover: color-mix(in srgb, var(--df-text-primary) 7%, transparent);
+  --press: color-mix(in srgb, var(--df-text-primary) 12%, transparent);
+
+  /* status */
+  --ok:     var(--df-success);
+  --warn:   var(--df-warning);
+  --danger: var(--df-danger);
+
+  /* Sketch-palette aliases still referenced by a few panels */
+  --sk-text-1: var(--df-text-primary);
+  --sk-text-2: var(--df-text-secondary);
+  --sk-text-3: var(--df-text-tertiary);
+  --sk-inspector-field: var(--df-surface-raised);
+  --sk-inspector-separator: var(--df-hairline);
+
+  /* board-kind accents — keep hue identity, these are functional not brand */
+  --kind-design:  var(--df-accent-text);
+  --kind-diagram: #2FBFAA;
+  --kind-journey: var(--df-warning);
+  --kind-mindmap: #4CA0E8;
+  --kind-flow:    var(--df-success);
+  --kind-deck:    #D961B0;
+  --kind-doc:     #8A97A8;
+
+  /* type */
+  --font-ui:     var(--df-font-sans);
+  --font-mono:   var(--df-font-mono);
+  --font-code:   var(--df-font-mono);
+  --font-serif:  "Source Serif 4 Variable", Georgia, serif;
+  --font-design: "Inter Variable", "Inter", system-ui, sans-serif;
+  --fs-2xs: 10px;
+  --fs-xs:  var(--df-text-11);
+  --fs-sm:  var(--df-text-12);
+  --fs-md:  var(--df-text-13);
+  --fs-lg:  var(--df-text-16);
+  --fs-xl:  var(--df-text-20);
+  --lh-ui: 1.4;
+  --lh-code: 1.6;
+
+  /* spacing — map the old --s1..s8 onto the 4/8 grid */
+  --s1: 2px;
+  --s2: var(--df-space-1);   /* 4 */
+  --s3: var(--df-space-2);   /* 8 */
+  --s4: var(--df-space-3);   /* 12 */
+  --s5: var(--df-space-4);   /* 16 */
+  --s6: var(--df-space-5);   /* 20 */
+  --s7: var(--df-space-6);   /* 24 */
+  --s8: var(--df-space-8);   /* 32 */
+
+  /* radii */
+  --r-ctl:   var(--df-radius-md);
+  --r-input: var(--df-radius-sm);
+  --r-card:  var(--df-radius-lg);
+  --r-panel: var(--df-radius-xl);
+  --r-pill:  var(--df-radius-pill);
+
+  /* elevation */
+  --shadow-1: var(--df-elev-1);
+  --shadow-2: var(--df-elev-2);
+  --shadow-3: var(--df-elev-3);
+
+  /* motion — the old vars expect "<dur> <ease>" shorthand */
+  --t-fast: var(--df-dur-fast) var(--df-ease);
+  --t-med:  var(--df-dur-base) var(--df-ease);
+  --t-slow: var(--df-dur-slow) var(--df-ease);
+
+  /* layout — adopt the mockup's exact chrome dimensions */
+  --topbar-h:   var(--df-topbar-h);   /* 44 */
+  --status-h:   var(--df-status-h);   /* 24 */
+  --rail-left:  var(--df-panel-w);    /* 240 */
+  --rail-right: var(--df-inspector-w);/* 264 */
+}

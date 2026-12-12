@@ -87,9 +87,13 @@ export function App() {
   const [findOpen, setFindOpen] = useState(false);
 
   const [view, setView] = useState<"Design" | "Split" | "Code" | "Console">("Design");
+  // Spectrum mode — the single canvas, with precision dialed up left→right. The
+  // selection, undo stack and zoom carry over between modes; only the available
+  // tools and panels change. CAD is the precision end (dimensions + constraints).
+  const [mode, setMode] = useState<"Diagram" | "Ideate" | "UX" | "UI" | "System" | "CAD">("UI");
   const [dsTab, setDsTab] = useState<"Design" | "Styles" | "Prototype" | "Assistant" | "Review">("Design");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
-    try { return (localStorage.getItem("draften-theme") as "light" | "dark") || "light"; } catch { return "light"; }
+    try { return (localStorage.getItem("draften-theme") as "light" | "dark") || "dark"; } catch { return "dark"; }
   });
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -99,7 +103,12 @@ export function App() {
   // Welcome / start screen — the front door. Shown until the user starts (first
   // run), then reopenable from the brand. Persisted so it only greets once.
   const [welcome, setWelcome] = useState(() => {
-    try { return localStorage.getItem("draften-welcomed") !== "1"; } catch { return true; }
+    // ?editor deep-links straight into the editor (skips the front door) — handy
+    // for sharing a link to the workspace and for screenshot/visual testing.
+    try {
+      if (new URLSearchParams(location.search).has("editor")) return false;
+      return localStorage.getItem("draften-welcomed") !== "1";
+    } catch { return true; }
   });
   const dismissWelcome = () => { setWelcome(false); try { localStorage.setItem("draften-welcomed", "1"); } catch { /* ignore */ } };
   const [dotGrid, setDotGrid] = useState(false); // off by default — Sketch has a clean canvas
@@ -377,7 +386,21 @@ export function App() {
 
         <div className="spacer" />
 
-        {/* editor-mode segmented control — Design/Split/Code/Console (mockup) */}
+        {/* SPECTRUM mode switcher — the centerpiece: Diagram → Ideate → UX → UI →
+            System → CAD, one canvas with precision dialed up. Violet marks the
+            active mode (the only place the mode switcher uses the accent). */}
+        <div className="mode-switch" role="tablist" aria-label="Spectrum mode">
+          {(["Diagram", "Ideate", "UX", "UI", "System", "CAD"] as const).map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m}
+              className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
+              {m}
+            </button>
+          ))}
+        </div>
+
+        <div className="spacer" />
+
+        {/* output views — Design/Split/Code/Console (canvas vs code vs console) */}
         <div className="segmented">
           {(["Design", "Split", "Code", "Console"] as const).map((v) => (
             <button key={v} className={view === v ? "on" : ""} onClick={() => setView(v as typeof view)}>

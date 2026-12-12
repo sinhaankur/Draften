@@ -150,6 +150,54 @@
   box-shadow: var(--shadow-1);
 }
 
+/* SPECTRUM mode switcher — Diagram → … → CAD. Same pill chassis as .segmented,
+   but the active mode is VIOLET: this is the one place in the top bar that uses
+   the brand accent, so the current point on the spectrum reads at a glance. */
+.mode-switch {
+  display: flex;
+  gap: 2px;
+  background: var(--df-surface-raised);
+  border: 1px solid var(--df-hairline);
+  border-radius: var(--df-radius-md);
+  padding: 2px;
+  height: 28px;
+}
+.mode-switch button {
+  border: none;
+  background: transparent;
+  color: var(--df-text-secondary);
+  font-family: var(--df-font-sans);
+  font-size: var(--df-text-12);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  padding: 0 11px;
+  border-radius: var(--df-radius-sm);
+  cursor: pointer;
+  transition: background var(--df-dur-fast) var(--df-ease),
+              color var(--df-dur-fast) var(--df-ease);
+}
+.mode-switch button:hover {
+  color: var(--df-text-primary);
+  background: color-mix(in srgb, var(--df-text-primary) 6%, transparent);
+}
+.mode-switch button.on {
+  background: var(--df-accent);
+  color: var(--df-on-accent);
+}
+.mode-switch button.on:hover { background: var(--df-accent-hover); }
+.mode-switch button:focus-visible {
+  outline: none;
+  box-shadow: var(--df-focus-ring);
+}
+@media (max-width: 1240px) {
+  /* drop the lower-priority output tabs first, keep the spectrum visible */
+  .topbar .segmented { display: none; }
+}
+@media (max-width: 1080px) {
+  /* collapse mode labels to a compact set on narrow widths */
+  .mode-switch button { padding: 0 8px; font-size: 11px; }
+}
+
 /* toolbar buttons — compact 28px native controls */
 .tb-btn {
   display: inline-flex;
