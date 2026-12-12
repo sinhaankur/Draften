@@ -513,9 +513,28 @@ function ExportMotion({ clip }: { clip: Clip }) {
    row, mono value). */
 const skField: React.CSSProperties = { display: "flex", alignItems: "center", gap: 6, background: "var(--sk-inspector-field, #ededed)", borderRadius: 6, padding: "0 8px", height: 26 };
 function Field({ label, value, suffix, onChange }: { label: string; value: number; suffix?: string; onChange: (v: number) => void }) {
+  // Drag-to-scrub on the label — the Figma/VS Code gesture: press the label and
+  // drag horizontally to nudge the value (1px = 1 unit, hold Shift for ×10).
+  // Typing in the input still works; the label shows an ew-resize cursor.
+  const scrub = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const start = Number.isFinite(value) ? value : 0;
+    const move = (ev: PointerEvent) => {
+      const step = ev.shiftKey ? 10 : 1;
+      onChange(Math.round((start + (ev.clientX - startX) * step) * 100) / 100);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   return (
     <div style={skField}>
-      <span style={{ fontSize: 11, color: "var(--sk-text-3, #8e8d88)", flex: "none", minWidth: 14 }}>{label}</span>
+      <span onPointerDown={scrub} role="slider" aria-label={label} aria-valuenow={Math.round(value)} tabIndex={-1}
+        style={{ fontSize: 11, color: "var(--sk-text-3, #8e8d88)", flex: "none", minWidth: 14, cursor: "ew-resize", userSelect: "none", touchAction: "none" }}>{label}</span>
       <input type="number" value={Number.isFinite(value) ? Math.round(value * 100) / 100 : 0}
         onChange={(e) => { const v = parseFloat(e.target.value); if (!Number.isNaN(v)) onChange(v); }}
         style={{ flex: 1, minWidth: 0, border: 0, background: "transparent", fontSize: 12, color: "var(--sk-text-1, #1d1d1b)", fontFamily: "var(--font-mono, monospace)", outline: "none" }} />

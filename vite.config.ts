@@ -31,5 +31,26 @@ export default defineConfig({
   build: {
     target: "esnext",
     outDir: "dist",
+    // Split the big, stable vendor libraries into their own long-cacheable
+    // chunks so the app chunk stays small and a code change doesn't bust the
+    // vendor cache. Excalidraw (the canvas) and the mermaid/cytoscape diagram
+    // engine are the heavy ones; React is tiny but shared by everything.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          // Excalidraw bundles mermaid/cytoscape internally, so they must stay in
+          // ONE chunk (splitting them makes a circular import). This is the heavy
+          // canvas vendor bundle; keeping it separate lets it cache across deploys.
+          if (
+            id.includes("@excalidraw") || id.includes("mermaid") || id.includes("cytoscape") ||
+            id.includes("dagre") || id.includes("cose-base") || id.includes("layout-base") ||
+            id.includes("khroma") || id.includes("d3")
+          ) return "vendor-canvas";
+          if (id.includes("katex")) return "vendor-katex";
+        },
+      },
+    },
+    chunkSizeWarningLimit: 900,
   },
 });
