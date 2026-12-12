@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   PanelLeft, PanelRight, GitBranch, LayoutTemplate, Puzzle,
   Moon, Sun, Sparkles, History, Package, Server, Maximize2, MessageSquarePlus,
-  MoreHorizontal, Check,
+  MoreHorizontal, Check, LifeBuoy,
 } from "lucide-react";
 
 import { ExcalidrawCanvas, toElements } from "./canvas/ExcalidrawCanvas";
@@ -56,6 +56,7 @@ import { StylesPanel } from "./ui/StylesPanel";
 import { AlignBar } from "./ui/AlignBar";
 import { BooleanBar } from "./ui/BooleanBar";
 import { McpPanel } from "./ui/McpPanel";
+import { SupportPanel } from "./ui/SupportPanel";
 import { PrototypePanel } from "./ui/PrototypePanel";
 import { importFile, canImportFile, registerDesktopDrop } from "./import/import-file";
 import "./App.css";
@@ -104,6 +105,9 @@ export function App() {
   });
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(() => {
+    try { return new URLSearchParams(location.search).has("support"); } catch { return false; }
+  });
   const [mcpOpen, setMcpOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [presenting, setPresenting] = useState(false);
@@ -450,6 +454,8 @@ export function App() {
                   onClick={() => { setTheme((t) => { const next = t === "light" ? "dark" : "light"; try { localStorage.setItem("draften-theme", next); } catch { /* ok */ } return next; }); setViewMenuOpen(false); }} />
                 <TbMenuItem icon={<Maximize2 size={14} />} label="Reset view" hint="Fit to content"
                   onClick={() => { const api = excalidrawApi.current; if (api) { api.scrollToContent(api.getSceneElements(), { fitToContent: true, animate: true }); api.updateScene({ appState: { ...api.getAppState() } }); } setViewMenuOpen(false); }} />
+                <TbMenuItem icon={<LifeBuoy size={14} />} label="Get help & feedback" hint="Request a feature or report a bug"
+                  onClick={() => { setSupportOpen(true); setViewMenuOpen(false); }} />
               </div>
             </>
           )}
@@ -466,6 +472,8 @@ export function App() {
         {pluginsOpen && <PluginsPanel key="plugins" onClose={() => setPluginsOpen(false)} />}
         {templatesOpen && <TemplatesPanel key="templates" onClose={() => setTemplatesOpen(false)} onPick={pickTemplate} />}
         {mcpOpen && <McpPanel key="mcp" onClose={() => setMcpOpen(false)} />}
+        {supportOpen && <SupportPanel key="support" onClose={() => setSupportOpen(false)}
+          diag={{ appVersion: APP_VERSION, board: activeBoard?.name, mode }} />}
       </AnimatePresence>
 
       {playing && canvasReady && excalidrawApi.current && (
