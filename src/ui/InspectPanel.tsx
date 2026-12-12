@@ -18,6 +18,7 @@ import { toCss, toFramer, toLottieString } from "../anim/export";
 import { TimelineEditor } from "./TimelineEditor";
 import { ConstraintsPanel } from "./ConstraintsPanel";
 import { deriveSketch } from "../cad/sketch";
+import { AlignRow } from "./AlignRow";
 
 /**
  * InspectPanel — the real properties inspector.
@@ -269,6 +270,11 @@ export function InspectPanel({ api, cad }: Props) {
         </Section>
       )}
 
+      {/* Align & distribute — at the TOP of the inspector, the Figma/Sketch
+          convention. Aligns the selection to its bounding box (or the parent
+          frame for a single layer); distributes evenly across 3+ layers. */}
+      <AlignRow api={api} />
+
       {/* Position (Figma): X · Y · rotation */}
       <Section title="Position">
         <div style={grid2}>
@@ -302,13 +308,13 @@ export function InspectPanel({ api, cad }: Props) {
 
       {/* Fill (Figma): color hex + opacity */}
       {hasFill && (
-        <Section title="Fill">
+        <Section title="Fill" action={<SectionAction title="Add fill" onClick={() => patch({ backgroundColor: el.backgroundColor && el.backgroundColor !== "transparent" ? el.backgroundColor : "#7048E8" })} />}>
           <FillRow value={el.backgroundColor && el.backgroundColor !== "transparent" ? el.backgroundColor : "#ffffff"} onChange={(v) => patch({ backgroundColor: v })} api={api} />
         </Section>
       )}
 
       {/* Stroke (Sketch/Figma): color + width */}
-      <Section title="Stroke">
+      <Section title="Stroke" action={<SectionAction title="Add stroke" onClick={() => patch({ strokeWidth: Math.max(1, el.strokeWidth ?? 1) })} />}>
         <FillRow value={el.strokeColor ?? "#1d1d1b"} onChange={(v) => patch({ strokeColor: v })} api={api} />
         <div style={{ ...grid2, marginTop: 6 }}>
           <Field label="Weight" value={el.strokeWidth ?? 1} suffix="px" onChange={(v) => patch({ strokeWidth: Math.max(0, v) })} />
@@ -422,12 +428,28 @@ function Empty({ text }: { text: string }) {
 
 /* Sketch-style inspector section: a small UPPERCASE muted header (clr-sidebar-
    label tier) + a hairline divider above, with Sketch's compact row rhythm. */
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  // Figma/Sketch inspector section: an uppercase label with a hairline divider
+  // above it, and an optional trailing action (the ＋ to add a fill/effect/export)
+  // that the mockup shows on FILL / STROKE / EFFECTS / EXPORT headers.
   return (
-    <div style={{ padding: "10px 0", borderTop: "1px solid var(--sk-inspector-separator, rgba(0,0,0,.07))" }}>
-      <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: "0.055em", textTransform: "uppercase", color: "var(--sk-text-3, #8e8d88)", marginBottom: 8 }}>{title}</div>
+    <div style={{ padding: "10px 0", borderTop: "1px solid var(--df-hairline)" }}>
+      <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
+        <span style={{ flex: 1, fontSize: "var(--df-text-11)", fontWeight: 600, letterSpacing: "0.055em", textTransform: "uppercase", color: "var(--df-text-tertiary)" }}>{title}</span>
+        {action}
+      </div>
       {children}
     </div>
+  );
+}
+
+/** The ＋ (and −) action button that sits on a section header, Figma-style. */
+function SectionAction({ title, icon = "＋", onClick }: { title: string; icon?: string; onClick?: () => void }) {
+  return (
+    <button title={title} aria-label={title} onClick={onClick} className="row-icon-btn"
+      style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--df-text-tertiary)", width: 20, height: 20, borderRadius: "var(--df-radius-sm)", display: "grid", placeItems: "center", fontSize: 14, lineHeight: 1, flex: "none" }}>
+      {icon}
+    </button>
   );
 }
 
