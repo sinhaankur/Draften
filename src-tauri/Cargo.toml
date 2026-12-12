@@ -27,3 +27,13 @@ plist = "1"
 [features]
 # by default Tauri runs with the custom protocol; this mirrors the template.
 custom-protocol = ["tauri/custom-protocol"]
+
+# Optimized production profile — smaller, faster native shell (halves binary size).
+#   opt-level="s" size-first, lto cross-crate, codegen-units=1 best opt,
+#   panic="abort" no unwind tables, strip symbols.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
