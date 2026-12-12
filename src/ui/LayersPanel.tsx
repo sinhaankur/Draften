@@ -152,7 +152,6 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
 
   const rows = buildRows(els, collapsed);
   const toggleCollapse = (id: string) => setCollapsed((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const frames = els.filter((e) => e.type === "frame" && !e.isDeleted);
   // selected layers that aren't frames and aren't already inside a frame → wrappable
   const looseSelected = els.filter((e) => selected.has(e.id) && e.type !== "frame" && !e.frameId);
 
@@ -180,53 +179,35 @@ export function LayersPanel({ api }: { api: ExcalidrawImperativeAPI | null }) {
 
   return (
    <>
-    {/* Artboards — a distinct section (v2) with New-artboard presets */}
-    <div style={{ padding: "0 4px 8px" }}>
-        <div style={{ display: "flex", alignItems: "center", padding: "4px 8px", position: "relative" }}>
-          <span style={{ flex: 1, fontSize: 11.5, fontWeight: 500, color: "var(--text-3, #8e8d88)" }}>Frames</span>
-          <button title="New frame" aria-label="New frame" onClick={() => setAddMenu((v) => !v)} className="row-icon-btn"
-            style={{ width: 28, height: 28, border: 0, borderRadius: "var(--r-ctl)", background: "transparent", color: "var(--text-3, #8e8d88)", cursor: "pointer", display: "grid", placeItems: "center" }}>
-            <Plus size={14} />
-          </button>
-          {addMenu && (
-            <div style={{ position: "absolute", top: "100%", right: "var(--s2)", zIndex: 50, width: 180, background: "var(--panel, #fbfbfa)", border: "1px solid var(--line, #e7e6e2)", borderRadius: "var(--r-card)", boxShadow: "var(--shadow-2)", padding: "var(--s2)" }}>
-              <div style={{ padding: "var(--s2) var(--s3)", fontSize: 10.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: "var(--text-3, #8e8d88)" }}>New frame</div>
-              {ARTBOARD_PRESETS.map((pr) => (
-                <button key={pr.name} onClick={() => { addArtboard(pr.w, pr.h, pr.name); setAddMenu(false); }}
-                  style={{ display: "flex", justifyContent: "space-between", width: "100%", border: 0, background: "transparent", cursor: "pointer", padding: "6px 8px", borderRadius: "var(--r-ctl)", fontSize: 12.5, color: "var(--t1, #1d1d1b)" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover, #f0efec)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-                  <span>{pr.name}</span>
-                  <span style={{ fontFamily: "var(--font-mono, monospace)", fontSize: 10.5, color: "var(--text-3, #8e8d88)" }}>{pr.w}×{pr.h}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {frames.length === 0 && <div style={{ padding: "2px 8px", fontSize: 12, color: "var(--text-3, #8e8d88)" }}>No frames — add one with +</div>}
-        {frames.map((f) => {
-          const on = selected.has(f.id);
-          return (
-            <div key={f.id} onClick={(e) => select(f.id, e.metaKey || e.shiftKey)}
-              style={{ display: "flex", alignItems: "center", gap: 7, padding: "5px 8px", borderRadius: 6, cursor: "pointer", fontSize: 12.5,
-                background: on ? "var(--acc-soft, #eaf1ee)" : "transparent", color: on ? "var(--accent, #3d6b5f)" : "var(--t1, #1d1d1b)", fontWeight: on ? 600 : 400 }}>
-              <span style={{ flex: "none", display: "grid", placeItems: "center", color: on ? "var(--accent, #3d6b5f)" : "var(--text-3, #8e8d88)" }}><Frame size={14} /></span>
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nameOf(f, els)}</span>
-              <span style={{ flex: "none", fontFamily: "var(--font-mono, monospace)", fontSize: 10.5, color: "var(--text-3, #8e8d88)" }}>
-                {Math.round(f.width ?? 0)}×{Math.round(f.height ?? 0)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    {/* Layers — the full nested tree */}
-    <div style={{ display: "flex", alignItems: "center", padding: "4px 8px 0", borderTop: "1px solid var(--line, #e7e6e2)" }}>
+    {/* ONE tree (Figma/Sketch style): frames are the roots of the layers tree
+        below, so there is no separate flat "Frames" list — that duplicated every
+        artboard. The header carries the "New frame" presets (＋) and, when loose
+        layers are selected, the "Wrap in artboard" action. */}
+    <div style={{ display: "flex", alignItems: "center", padding: "4px 8px 0", position: "relative" }}>
       <span style={{ flex: 1, fontSize: 11.5, fontWeight: 500, color: "var(--text-3, #8e8d88)" }}>Layers</span>
       {looseSelected.length >= 1 && (
         <button title="Wrap selection in an artboard" onClick={wrapSelection}
           style={{ display: "flex", alignItems: "center", gap: 4, border: 0, background: "transparent", color: "var(--accent, #3d6b5f)", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "2px 4px" }}>
           <SquareDashedBottom size={12} /> Wrap
         </button>
+      )}
+      <button title="New frame" aria-label="New frame" onClick={() => setAddMenu((v) => !v)} className="row-icon-btn"
+        style={{ width: 24, height: 24, border: 0, borderRadius: "var(--r-ctl)", background: "transparent", color: "var(--text-3, #8e8d88)", cursor: "pointer", display: "grid", placeItems: "center", flex: "none" }}>
+        <Plus size={14} />
+      </button>
+      {addMenu && (
+        <div style={{ position: "absolute", top: "100%", right: "var(--s2)", zIndex: 50, width: 180, background: "var(--panel, #fbfbfa)", border: "1px solid var(--line, #e7e6e2)", borderRadius: "var(--r-card)", boxShadow: "var(--shadow-2)", padding: "var(--s2)" }}>
+          <div style={{ padding: "var(--s2) var(--s3)", fontSize: 10.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: "var(--text-3, #8e8d88)" }}>New frame</div>
+          {ARTBOARD_PRESETS.map((pr) => (
+            <button key={pr.name} onClick={() => { addArtboard(pr.w, pr.h, pr.name); setAddMenu(false); }}
+              style={{ display: "flex", justifyContent: "space-between", width: "100%", border: 0, background: "transparent", cursor: "pointer", padding: "6px 8px", borderRadius: "var(--r-ctl)", fontSize: 12.5, color: "var(--t1, #1d1d1b)" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--hover, #f0efec)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+              <span>{pr.name}</span>
+              <span style={{ fontFamily: "var(--font-mono, monospace)", fontSize: 10.5, color: "var(--text-3, #8e8d88)" }}>{pr.w}×{pr.h}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
     <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "2px 4px", maxHeight: 420, overflow: "auto" }}>
