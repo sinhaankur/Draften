@@ -126,6 +126,9 @@ export async function applyActionToCanvas(api: ExcalidrawImperativeAPI, a: Draft
 // can draw without threading a ref through every component.
 let liveApi: ExcalidrawImperativeAPI | null = null;
 
+/** The live canvas API, for features (like skills) that run outside the assistant. */
+export function getLiveCanvasApi(): ExcalidrawImperativeAPI | null { return liveApi; }
+
 /** Register the applier on the global draften API so the assistant can reach it. */
 export function registerCanvasApplier(api: ExcalidrawImperativeAPI): void {
   liveApi = api;

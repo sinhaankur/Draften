@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useSceneSync } from "./use-scene-sync";
-import { Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Dot, Plus, Trash2, Pipette, Film, Play, Pause, Repeat } from "lucide-react";
+import { Square, Circle, Diamond, Type, MoveUpRight, Minus, Image, Frame, Dot, Plus, Trash2, Pipette, Film, Play, Pause, Repeat, Sparkle, Code2, Download, Check, SlidersHorizontal, ChevronDown, ChevronRight } from "lucide-react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { type LayerEffects, type DropShadow, type BlendMode, DEFAULT_SHADOW, effectStyle } from "../canvas/effects";
@@ -9,6 +9,13 @@ import { ColorPickerField } from "./ColorPickerField";
 import { InspectorSelect } from "./InspectorSelect";
 import { alphaFromHex, alphaHex, withAlpha } from "./color-alpha";
 import type { LottieMeta } from "../canvas/lottie";
+import type { LivingImageMeta } from "../canvas/living-image";
+import { livingImageClip, MOTION_PRESETS, type MotionPreset } from "../anim/presets";
+import type { MotionMeta } from "../canvas/motion";
+import { makeMotionMeta } from "../canvas/motion";
+import type { Clip } from "../anim/clip";
+import { toCss, toFramer, toLottieString } from "../anim/export";
+import { TimelineEditor } from "./TimelineEditor";
 
 /**
  * InspectPanel — the real properties inspector.
@@ -38,7 +45,7 @@ type El = {
   roundness?: { type: number } | null;
   text?: string;
   fontSize?: number;
-  customData?: { effects?: LayerEffects; lottie?: LottieMeta; name?: string } | null;
+  customData?: { effects?: LayerEffects; lottie?: LottieMeta; livingImage?: LivingImageMeta; motion?: MotionMeta; name?: string } | null;
 };
 
 const BLEND_MODES: BlendMode[] = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "soft-light", "hard-light", "difference", "exclusion", "color", "luminosity"];
@@ -46,6 +53,7 @@ const BLEND_MODES: BlendMode[] = ["normal", "multiply", "screen", "overlay", "da
 export function InspectPanel({ api }: Props) {
   const [sel, setSel] = useState<El[]>([]);
   const [, force] = useState(0);
+  const [timelineOpen, setTimelineOpen] = useState(false);
 
   // Keep the inspector in sync with the live selection via Excalidraw's onChange
   // (push, not a 250ms poll — no lag/flicker when you select or edit a layer).
@@ -96,6 +104,43 @@ export function InspectPanel({ api }: Props) {
     patch({ customData: { ...(el.customData ?? {}), lottie: { ...lottie, ...next } } } as Partial<El>);
   };
 
+  // A living image (animated still) lives in customData.livingImage; its motion is
+  // an anim/ Clip. The inspector edits the clip's tunables (intensity, loop length,
+  // push-in) by rebuilding the preset, and toggles playback.
+  const living = el.customData?.livingImage;
+  const livingOpts = living ? readLivingOpts(living) : null;
+  const patchLiving = (next: Partial<LivingImageMeta>) => {
+    if (!living) return;
+    patch({ customData: { ...(el.customData ?? {}), livingImage: { ...living, ...next } } } as Partial<El>);
+  };
+  const setLivingOpts = (next: Partial<ReturnType<typeof readLivingOpts>>) => {
+    if (!living || !livingOpts) return;
+    const merged = { ...livingOpts, ...next };
+    patchLiving({ clip: livingImageClip(merged) });
+  };
+
+  // Micro-animation (customData.motion) — any node can carry one. Attaching
+  // captures the node's current transform as the resting baseline; the runner
+  // animates relative to it. Living images use the WebGL path instead, so we hide
+  // the generic motion picker for those.
+  const motion = el.customData?.motion;
+  const attachMotion = (preset: MotionPreset) => {
+    const base = { x: el.x, y: el.y, angle: el.angle ?? 0, opacity: el.opacity ?? 100 };
+    patch({ customData: { ...(el.customData ?? {}), motion: makeMotionMeta(preset, base) } } as Partial<El>);
+  };
+  const patchMotion = (next: Partial<MotionMeta>) => {
+    if (!motion) return;
+    patch({ customData: { ...(el.customData ?? {}), motion: { ...motion, ...next } } } as Partial<El>);
+  };
+  const removeMotion = () => {
+    if (!motion) return;
+    const rest = motion.base;
+    const cd = { ...(el.customData ?? {}) };
+    delete (cd as { motion?: unknown }).motion;
+    // restore the resting transform as we detach
+    patch({ x: rest.x, y: rest.y, angle: rest.angle, opacity: rest.opacity, customData: cd } as Partial<El>);
+  };
+
   // Effects live in customData.effects (survive convert/export; emitted as CSS).
   const fx: LayerEffects = el.customData?.effects ?? {};
   const patchEffects = (next: LayerEffects) => {
@@ -133,6 +178,81 @@ export function InspectPanel({ api }: Props) {
           <div style={{ height: 6 }} />
           <Toggle label="Loop" on={lottie.loop} iconOn={<Repeat size={13} />} iconOff={<Repeat size={13} />}
             onChange={(v) => patchLottie({ loop: v })} />
+        </Section>
+      )}
+
+      {/* Animation (Living image) — a still brought to life by a WebGL loop. The
+          sliders edit the anim/ Clip live; the overlay re-reads it next frame. */}
+      {living && livingOpts && (
+        <Section title="Animation">
+          <div style={{ fontSize: 12, color: "var(--sk-text-2,#5d5c58)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+            <Film size={13} style={{ color: "var(--accent,#3d6b5f)", flex: "none" }} />
+            <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{living.name}</span>
+            <span style={{ fontFamily: "var(--font-mono,monospace)", fontSize: 10.5, color: "var(--sk-text-3,#8e8d88)" }}>Living</span>
+          </div>
+          <Toggle label={living.playing ? "Playing" : "Paused"} on={living.playing}
+            iconOn={<Pause size={13} />} iconOff={<Play size={13} />}
+            onChange={(v) => patchLiving({ playing: v })} />
+          <div style={{ height: 10 }} />
+          <SliderRow label="Fire" value={Math.round(livingOpts.intensity * 100)} min={0} max={100} suffix="%"
+            onChange={(v) => setLivingOpts({ intensity: v / 100 })} />
+          <div style={{ height: 6 }} />
+          <SliderRow label="Push-in" value={Math.round(livingOpts.pushIn * 100)} min={0} max={12} suffix="%"
+            onChange={(v) => setLivingOpts({ pushIn: v / 100 })} />
+          <div style={{ ...grid2, marginTop: 8 }}>
+            <Field label="Loop" value={Math.round(livingOpts.durationMs / 1000)} suffix="s"
+              onChange={(v) => setLivingOpts({ durationMs: Math.max(2, Math.min(30, v)) * 1000 })} />
+            <div />
+          </div>
+          <ExportMotion clip={living.clip} />
+        </Section>
+      )}
+
+      {/* Motion — a micro-animation on this node (float / pulse / spin…). Hidden
+          for living images, which animate via the WebGL path above. */}
+      {!living && (
+        <Section title="Motion">
+          {!motion ? (
+            <>
+              <div style={{ fontSize: 11.5, color: "var(--sk-text-3,#8e8d88)", marginBottom: 8 }}>Add a looping micro-animation to this layer.</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                {MOTION_PRESETS.map((pr) => (
+                  <button key={pr.id} onClick={() => attachMotion(pr.id)} title={pr.hint}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: "1px solid var(--line,#e7e6e2)", borderRadius: 7, padding: "7px 8px", fontSize: 12, fontWeight: 600, background: "transparent", color: "var(--t1,#1d1d1b)", cursor: "pointer" }}>
+                    <Sparkle size={12} style={{ color: "var(--accent,#3d6b5f)" }} /> {pr.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: 12, color: "var(--sk-text-2,#5d5c58)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+                <Sparkle size={13} style={{ color: "var(--accent,#3d6b5f)", flex: "none" }} />
+                <span style={{ flex: 1 }}>{motion.name}</span>
+                <button onClick={removeMotion} title="Remove motion" style={{ border: 0, background: "transparent", color: "var(--text-3,#8e8d88)", cursor: "pointer", display: "grid", placeItems: "center" }}><Trash2 size={13} /></button>
+              </div>
+              <Toggle label={motion.playing ? "Playing" : "Paused"} on={motion.playing}
+                iconOn={<Pause size={13} />} iconOff={<Play size={13} />}
+                onChange={(v) => patchMotion({ playing: v })} />
+              <div style={{ marginTop: 8 }}>
+                <InspectorSelect label="Preset" value={motion.preset}
+                  onChange={(v) => attachMotion(v as MotionPreset)}
+                  options={MOTION_PRESETS.map((pr) => ({ value: pr.id, label: pr.label }))} />
+              </div>
+
+              {/* dope sheet — author the keyframes by hand */}
+              <button onClick={() => setTimelineOpen((o) => !o)} aria-expanded={timelineOpen}
+                style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", marginTop: 8, border: 0, background: "transparent", color: "var(--sk-text-2,#5d5c58)", cursor: "pointer", fontSize: 11.5, fontWeight: 600, padding: "2px 0" }}>
+                {timelineOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                <SlidersHorizontal size={12} style={{ color: "var(--accent,#3d6b5f)" }} /> Edit keyframes
+              </button>
+              {timelineOpen && (
+                <TimelineEditor clip={motion.clip} onChange={(next) => patchMotion({ clip: next })} />
+              )}
+
+              <ExportMotion clip={motion.clip} />
+            </>
+          )}
         </Section>
       )}
 
@@ -264,6 +384,20 @@ export function InspectPanel({ api }: Props) {
   );
 }
 
+/* ── living-image clip ↔ options ──────────────────────────────────────────── */
+
+/** Recover the editable tunables from a living-image clip (inverse of livingImageClip). */
+function readLivingOpts(meta: LivingImageMeta): { intensity: number; pushIn: number; durationMs: number } {
+  const clip = meta.clip;
+  const fire = clip.tracks.find((t) => t.channel === "u:fire");
+  const scale = clip.tracks.find((t) => t.channel === "scale");
+  const intensity = fire && fire.kind === "osc" ? fire.center : 0.7;
+  // scale osc amplitude == pushIn/2, so pushIn == amplitude*2
+  const pushIn = scale && scale.kind === "osc" ? scale.amplitude * 2 : 0.03;
+  return { intensity: clamp01(intensity), pushIn: Math.max(0, pushIn), durationMs: clip.durationMs };
+}
+function clamp01(x: number): number { return x < 0 ? 0 : x > 1 ? 1 : x; }
+
 /* ── small presentational helpers ─────────────────────────────────────────── */
 
 const pane: React.CSSProperties = { padding: "10px 12px", fontSize: 12.5, color: "var(--sk-text-1, #1d1d1b)" };
@@ -312,6 +446,64 @@ function OpacityRow({ value, onChange }: { value: number; onChange: (v: number) 
           onChange={(e) => { const v = parseInt(e.target.value); if (!Number.isNaN(v)) onChange(Math.min(100, Math.max(0, v))); }}
           style={{ width: "100%", minWidth: 0, border: 0, background: "transparent", fontSize: 12, color: "var(--sk-text-1, #1d1d1b)", fontFamily: "var(--font-mono, monospace)", outline: "none", textAlign: "right" }} />
         <span style={{ fontSize: 11, color: "var(--sk-text-3, #8e8d88)" }}>%</span>
+      </div>
+    </div>
+  );
+}
+
+/* A labelled slider + number (like OpacityRow, but with a leading label). Used by
+   the Living-image animation controls. */
+function SliderRow({ label, value, min, max, suffix, onChange }: {
+  label: string; value: number; min: number; max: number; suffix?: string; onChange: (v: number) => void;
+}) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <span style={{ fontSize: 11, color: "var(--sk-text-3, #8e8d88)", flex: "none", width: 46 }}>{label}</span>
+      <input type="range" min={min} max={max} value={value}
+        onChange={(e) => onChange(parseInt(e.target.value))}
+        style={{ flex: 1, accentColor: "var(--accent, #3d6b5f)", height: 4, cursor: "pointer" }} />
+      <div style={{ display: "flex", alignItems: "center", gap: 2, background: "var(--sk-inspector-field, #ededed)", borderRadius: 6, padding: "0 8px", height: 26, width: 58 }}>
+        <input type="number" min={min} max={max} value={value}
+          onChange={(e) => { const v = parseInt(e.target.value); if (!Number.isNaN(v)) onChange(Math.min(max, Math.max(min, v))); }}
+          style={{ width: "100%", minWidth: 0, border: 0, background: "transparent", fontSize: 12, color: "var(--sk-text-1, #1d1d1b)", fontFamily: "var(--font-mono, monospace)", outline: "none", textAlign: "right" }} />
+        {suffix && <span style={{ fontSize: 11, color: "var(--sk-text-3, #8e8d88)" }}>{suffix}</span>}
+      </div>
+    </div>
+  );
+}
+
+/* Export this animation's Clip as real code: copy CSS / Framer, or download a
+   Lottie JSON. The pitch is "motion leaves Draften" — paste-ready, no lock-in. */
+function ExportMotion({ clip }: { clip: Clip }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const flash = (what: string) => { setCopied(what); window.setTimeout(() => setCopied((c) => (c === what ? null : c)), 1400); };
+  const copy = async (what: string, text: string) => {
+    try { await navigator.clipboard.writeText(text); flash(what); }
+    catch { /* clipboard blocked — fall back to a prompt so the user still gets it */
+      try { window.prompt(`Copy ${what}:`, text); } catch { /* ignore */ } }
+  };
+  const downloadLottie = () => {
+    const blob = new Blob([toLottieString(clip)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `${clip.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "animation"}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url); flash("Lottie");
+  };
+  const btn: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "center", gap: 5, flex: 1, border: "1px solid var(--line,#e7e6e2)", borderRadius: 7, padding: "6px 6px", fontSize: 11, fontWeight: 600, background: "transparent", color: "var(--t1,#1d1d1b)", cursor: "pointer" };
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--sk-text-3,#8e8d88)", marginBottom: 6 }}>Export motion</div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <button style={btn} title="Copy as CSS @keyframes" onClick={() => copy("CSS", toCss(clip))}>
+          {copied === "CSS" ? <Check size={12} /> : <Code2 size={12} />} CSS
+        </button>
+        <button style={btn} title="Copy as Framer Motion code" onClick={() => copy("Framer", toFramer(clip))}>
+          {copied === "Framer" ? <Check size={12} /> : <Code2 size={12} />} Framer
+        </button>
+        <button style={btn} title="Download as Lottie JSON" onClick={downloadLottie}>
+          {copied === "Lottie" ? <Check size={12} /> : <Download size={12} />} Lottie
+        </button>
       </div>
     </div>
   );

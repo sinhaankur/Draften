@@ -48,6 +48,8 @@ import { ComponentsPanel } from "./ui/ComponentsPanel";
 import { AnnotationLayer } from "./ui/AnnotationLayer";
 import { ContrastOverlay } from "./ui/ContrastOverlay";
 import { LottieOverlay } from "./ui/LottieOverlay";
+import { LivingImageOverlay } from "./ui/LivingImageOverlay";
+import { MotionRunner } from "./ui/MotionRunner";
 import { useA11y } from "./state/a11y";
 import { useAnnotations } from "./state/annotations-store";
 import { StylesPanel } from "./ui/StylesPanel";
@@ -620,6 +622,10 @@ export function App() {
             {canvasReady && <ContrastOverlay api={excalidrawApi.current} enabled={contrastAudit} />}
             {/* Live After Effects (Lottie) animations painted over their placeholder nodes. */}
             {canvasReady && <LottieOverlay api={excalidrawApi.current} />}
+            {/* Living images — a WebGL loop (e.g. fire) painted over a still-image node. */}
+            {canvasReady && <LivingImageOverlay api={excalidrawApi.current} />}
+            {/* Micro-animations (float/pulse/spin…) played on ordinary nodes. */}
+            {canvasReady && <MotionRunner api={excalidrawApi.current} />}
           </div>
           {/* code panel — Code (full) or Split (half) */}
           {(view === "Code" || view === "Split") && (

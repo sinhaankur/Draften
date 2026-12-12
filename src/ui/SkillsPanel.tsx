@@ -1,8 +1,31 @@
 import { useRef, useState } from "react";
-import { Sparkles, Upload, Trash2, ChevronRight, ChevronDown, Zap, FileText } from "lucide-react";
+import { Sparkles, Upload, Trash2, ChevronRight, ChevronDown, Zap, FileText, Play } from "lucide-react";
 
 import { useSkills } from "../state/skills-store";
 import type { Skill } from "../model/skill";
+import { getLiveCanvasApi } from "../canvas/apply-action";
+import { runLivingImage } from "../canvas/run-living-image";
+
+/**
+ * Skills that can actually *run* in-app (not just describe a capability). Maps a
+ * skill name → an executor. This is the seam that turns the skill library from a
+ * reference into something you can click and see happen on the canvas.
+ */
+const RUNNERS: Record<string, (setStatus: (s: string) => void) => Promise<void>> = {
+  "living-image": async (setStatus) => {
+    const api = getLiveCanvasApi();
+    if (!api) { setStatus("Canvas isn't ready yet."); return; }
+    setStatus("Bringing the image to life…");
+    // lazy-load the bundled demo so it only ships when the skill is actually run
+    const { THEYYAM_DEMO } = await import("../assets/theyyam-demo");
+    const res = await runLivingImage(api, THEYYAM_DEMO);
+    setStatus(
+      res.ok
+        ? res.usedSelection ? "Living image placed from your selection ✓" : "Living image placed (demo) — select an image first to animate your own ✓"
+        : "Couldn't place the living image.",
+    );
+  },
+};
 
 /**
  * SkillsPanel — the capability library the app loads skills into.
@@ -91,6 +114,7 @@ export function SkillsPanel() {
                 <SkillRow key={s.name} skill={s} open={open.has(s.name)}
                   onToggleOpen={() => toggleOpen(s.name)}
                   onToggleEnabled={() => setEnabled(s.name, !s.enabled)}
+                  onRun={s.enabled && RUNNERS[s.name] ? () => { void RUNNERS[s.name](setStatus); } : undefined}
                   onRemove={s.origin === "dropped" ? () => { remove(s.name); setStatus(`Removed ${s.name}`); } : undefined} />
               ))}
             </div>
@@ -101,8 +125,8 @@ export function SkillsPanel() {
   );
 }
 
-function SkillRow({ skill, open, onToggleOpen, onToggleEnabled, onRemove }: {
-  skill: Skill; open: boolean; onToggleOpen: () => void; onToggleEnabled: () => void; onRemove?: () => void;
+function SkillRow({ skill, open, onToggleOpen, onToggleEnabled, onRun, onRemove }: {
+  skill: Skill; open: boolean; onToggleOpen: () => void; onToggleEnabled: () => void; onRun?: () => void; onRemove?: () => void;
 }) {
   const on = skill.enabled;
   return (
@@ -116,6 +140,13 @@ function SkillRow({ skill, open, onToggleOpen, onToggleEnabled, onRemove }: {
           <div style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</div>
           <div style={{ fontSize: 11, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.description}</div>
         </div>
+        {/* run button — only for skills that can actually execute in-app */}
+        {onRun && (
+          <button onClick={onRun} aria-label={`Run ${skill.name}`} title="Run on the canvas"
+            style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10.5, fontWeight: 600, color: "#fff", background: "var(--accent)", border: 0, borderRadius: "var(--r-ctl)", padding: "3px 8px", cursor: "pointer" }}>
+            <Play size={10} /> Run
+          </button>
+        )}
         {/* trigger chip */}
         <span title={`Trigger: ${skill.trigger}`} style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10, color: "var(--text-3)", background: "var(--canvas)", borderRadius: "var(--r-ctl)", padding: "2px 6px" }}>
           {skill.trigger === "on-import" ? <FileText size={10} /> : <Zap size={10} />}{skill.trigger}
