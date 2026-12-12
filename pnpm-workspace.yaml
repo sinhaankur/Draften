@@ -1,2 +1,10 @@
-allowBuilds:
-  esbuild: true
+# pnpm workspace. The `packages` field is REQUIRED by pnpm v9+ — without it,
+# `pnpm store path` fails CI with "packages field missing or empty". The root app
+# plus the local packages/* (e.g. @draften/pdf-vectors, aliased in vite.config).
+packages:
+  - "."
+  - "packages/*"
+
+# Allow esbuild's postinstall build script (pnpm blocks build scripts by default).
+onlyBuiltDependencies:
+  - esbuild
