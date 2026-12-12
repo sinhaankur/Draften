@@ -64,7 +64,7 @@
 .rail-icon:hover { background: var(--hover, #f0efec); color: var(--t1, #1d1d1b); }
 .rail-icon.on { background: var(--acc-soft, #eaf1ee); color: var(--accent, #3d6b5f); }
 /* on mobile the rail collapses — the hamburger opens the drawer instead */
-@media (max-width: 768px) { .icon-rail { display: none; } }
+@media (max-width: 760px) { .icon-rail { display: none; } }
 
 .brand {
   display: flex;
@@ -723,16 +723,40 @@
   :root { --rail-left: 360px; --rail-right: 400px; }
 }
 
-/* Below md (768px): collapse rails to the canvas + top bar. The panels become
-   slide-over drawers toggled from the top bar (see .rail-toggle). */
-@media (max-width: 768px) {
-  .left, .right {
+/* COMPACT (760–1100px): the canvas can't share the row with BOTH docked panels
+   (left 240 + right 264 + rails would crush it), so — Figma/Sketch style — the
+   right inspector FLOATS over the canvas as an overlay sheet instead of taking
+   layout width. The left Layers panel stays docked. The canvas keeps full width
+   under the floating inspector. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .right {
     position: absolute;
+    top: var(--topbar-h, 44px);
+    right: 0;
+    bottom: var(--status-h, 24px);
+    z-index: 20;
+    width: var(--rail-right);
+    box-shadow: var(--df-elev-2, -8px 0 24px rgba(0,0,0,.3));
+    border-left: 1px solid var(--df-hairline);
+  }
+  .stage { width: auto; }
+  /* give the floating inspector a toggle so it can be dismissed */
+  .rail-toggle.right-toggle { display: inline-flex; align-items: center; }
+}
+
+/* Below md (760px): collapse rails to the canvas + top bar. BOTH panels become
+   slide-over drawers toggled from the top bar (see .rail-toggle). */
+@media (max-width: 760px) {
+  /* !important beats the left panel's inline width:256/flex:none so it can leave
+     the flex flow and become an off-canvas drawer. */
+  .left, .right {
+    position: absolute !important;
     /* align the drawer to the actual (mobile) top-bar height, not a hardcoded 52 */
     top: 56px;
     bottom: var(--status-h, 26px);
     z-index: 30;
-    width: min(84vw, 320px);
+    width: min(84vw, 320px) !important;
+    flex: none !important;
     box-shadow: 0 12px 40px rgba(0,0,0,0.35);
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -756,7 +780,7 @@
   cursor: pointer; font-size: 16px; padding: 6px 10px; border-radius: var(--r-ctl);
 }
 .rail-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-@media (max-width: 768px) { .rail-toggle { display: inline-flex; align-items: center; } }
+@media (max-width: 760px) { .rail-toggle { display: inline-flex; align-items: center; } }
 
 /* scrim behind an open drawer */
 .rail-scrim {
@@ -764,7 +788,7 @@
   position: absolute; inset: 56px 0 var(--status-h, 26px) 0; z-index: 25;
   background: rgba(0,0,0,0.35);
 }
-@media (max-width: 768px) { .rail-scrim.show { display: block; } }
+@media (max-width: 760px) { .rail-scrim.show { display: block; } }
 
 /* Fitts's Law on any coarse pointer (touch), regardless of width */
 @media (pointer: coarse) {
@@ -799,16 +823,21 @@
    so Excalidraw's toolbar becomes a floating bottom-center pill (the mockup).
    We move the CONTAINER (not just the Island) so its own flex centering still
    applies — that's why left:50% on the Island alone drifted. */
-.excalidraw .App-menu_top {
-  position: absolute;
-  top: auto;
-  bottom: calc(var(--df-status-h, 24px) + 16px);
-  left: 0;
-  right: 0;
-  justify-content: center;
-  pointer-events: none;
+/* Only reposition to bottom-center on roomy widths. Below 760px Excalidraw
+   switches to its own mobile toolbar layout, so we leave that alone (our absolute
+   override fought it and split the bar). */
+@media (min-width: 761px) {
+  .excalidraw .App-menu_top {
+    position: absolute;
+    top: auto;
+    bottom: calc(var(--df-status-h, 24px) + 16px);
+    left: 0;
+    right: 0;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .excalidraw .App-menu_top > * { pointer-events: auto; }
 }
-.excalidraw .App-menu_top > * { pointer-events: auto; }
 .excalidraw .App-toolbar.Island {
   box-shadow: var(--df-elev-2, 0 6px 20px -8px rgba(0,0,0,.4));
   border-radius: var(--df-radius-pill, 999px);

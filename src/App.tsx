@@ -176,9 +176,12 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   // Responsive drawers (below md the rails slide over the canvas — Hick's Law).
-  const [leftOpen, setLeftOpen] = useState(true); // layers/artboards visible on launch (Sketch/Figma always show it)
+  // On a narrow screen the panels start CLOSED so the canvas is visible; on a
+  // roomy screen they're docked open like Figma/Sketch. The toggles open them.
+  const narrowStart = typeof window !== "undefined" && window.innerWidth <= 760;
+  const [leftOpen, setLeftOpen] = useState(!narrowStart); // docked on desktop, drawer-closed on mobile
   const [leftMode, setLeftMode] = useState<"layers" | "git" | "components" | "history" | "skills">("layers");
-  const [rightOpen, setRightOpen] = useState(true); // inspector visible on launch (Sketch/Figma do)
+  const [rightOpen, setRightOpen] = useState(!narrowStart); // inspector docked on desktop, closed on mobile
   const annDropping = useAnnotations((s) => s.dropping);
   const setAnnDropping = useAnnotations((s) => s.setDropping);
   const setDesignSystem = useEditor((s) => s.setDesignSystem);
